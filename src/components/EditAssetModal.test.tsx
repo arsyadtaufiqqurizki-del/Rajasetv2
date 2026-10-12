@@ -278,8 +278,6 @@ describe('EditAssetModal — chrome (difference 2)', () => {
 });
 
 describe('EditAssetModal — typing (B6 regression)', () => {
-  // Same defect as AddAssetModal: ui/Modal re-ran its focus effect on every render
-  // because handleClose is recreated each time, so a typed space hit the X button.
   it('keeps focus in the field and accepts a space instead of closing', async () => {
     const user = userEvent.setup();
     render(<EditAssetModal />);
@@ -290,6 +288,105 @@ describe('EditAssetModal — typing (B6 regression)', () => {
 
     expect(description.value).toBe('MacBook Air M4');
     expect(document.activeElement).toBe(field('assetDescription'));
+    expect(mockSetIsEditModalOpen).not.toHaveBeenCalled();
+    expect(mockSetEditingAsset).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditAssetModal — Fase 6 managed validation parity with Add', () => {
+  it('shows a full required counter on open for a complete row', () => {
+    render(<EditAssetModal />);
+
+    expect(screen.getByText('6 of 6 required ready')).toBeInTheDocument();
+  });
+
+  it('blocks update on an emptied required field, shows an alert and focuses it', () => {
+    render(<EditAssetModal />);
+
+    setField('assetBook', '');
+    submit();
+
+    expect(mockUpdateAsset).not.toHaveBeenCalled();
+    expect(screen.getByText('Asset Book is required.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Complete 1 required field to save.');
+    expect(document.activeElement).toBe(field('assetBook'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('flags a touched-but-empty field on blur and clears it once valid', () => {
+    render(<EditAssetModal />);
+
+    fireEvent.blur(field('assetNumber'));
+    setField('assetNumber', '');
+    fireEvent.blur(field('assetNumber'));
+    expect(screen.getByText('Asset Number is required.')).toBeInTheDocument();
+
+    setField('assetNumber', 'AST-2026-009');
+    expect(screen.queryByText('Asset Number is required.')).not.toBeInTheDocument();
+  });
+
+  it('rejects non-positive units, a bad cost and a bad life without saving', () => {
+    render(<EditAssetModal />);
+
+    setField('assetUnits', '0');
+    setField('assetCost', '.');
+    setField('lifeInMonths', '-3');
+    submit();
+
+    expect(mockUpdateAsset).not.toHaveBeenCalled();
+    expect(screen.getByText('Asset units must be greater than 0.')).toBeInTheDocument();
+    expect(screen.getByText('Enter a valid cost greater than 0.')).toBeInTheDocument();
+    expect(screen.getByText('Useful life must be greater than 0.')).toBeInTheDocument();
+  });
+
+  it('explains Audited auto-verification inline', () => {
+    render(<EditAssetModal />);
+
+    expect(screen.getByText('Audited assets are verified automatically.')).toBeInTheDocument();
+  });
+});
+
+describe('EditAssetModal — Fase 6 save failure keeps user input', () => {
+  it('leaves the edited values in place so the user can retry', async () => {
+    mockUpdateAsset.mockRejectedValue(new Error('row not found'));
+    render(<EditAssetModal />);
+
+    setField('assetDescription', 'MacBook Pro M4');
+    submit();
+
+    await screen.findByText('Failed to update asset: row not found');
+    expect(field('assetDescription').value).toBe('MacBook Pro M4');
+    expect(field('assetNumber').value).toBe('AST-2026-001');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('EditAssetModal — Fase 6 autocomplete keyboard integration', () => {
+  it('picks a subsidiary with ArrowDown + Enter', () => {
+    render(<EditAssetModal />);
+
+    const subsidiary = field('subsidiary');
+    fireEvent.focus(subsidiary);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    fireEvent.keyDown(subsidiary, { key: 'ArrowDown' });
+    fireEvent.keyDown(subsidiary, { key: 'Enter' });
+
+    expect(subsidiary.value).toBe('PT Raja Prima');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('closes the suggestion list on Escape without closing the modal', () => {
+    render(<EditAssetModal />);
+
+    const subsidiary = field('subsidiary');
+    fireEvent.focus(subsidiary);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    fireEvent.keyDown(subsidiary, { key: 'Escape' });
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(mockSetIsEditModalOpen).not.toHaveBeenCalled();
     expect(mockSetEditingAsset).not.toHaveBeenCalled();
   });

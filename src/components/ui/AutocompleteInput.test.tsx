@@ -99,4 +99,38 @@ describe('AutocompleteInput — Fase 4 keyboard + ARIA', () => {
     expect(onChange).toHaveBeenCalledWith('Electronics');
     expect(screen.getByLabelText('Toggle subsidiary options')).toHaveAttribute('tabindex', '-1');
   });
+
+  it('wraps around at both ends of the list', () => {
+    renderControlled();
+    const box = textbox();
+    fireEvent.focus(box);
+
+    fireEvent.keyDown(box, { key: 'ArrowUp' });
+    expect(box.getAttribute('aria-activedescendant')).toContain('-option-2');
+
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(box.getAttribute('aria-activedescendant')).toContain('-option-0');
+  });
+
+  it('jumps to the first and last option with Home and End', () => {
+    renderControlled();
+    const box = textbox();
+    fireEvent.focus(box);
+
+    fireEvent.keyDown(box, { key: 'End' });
+    expect(box.getAttribute('aria-activedescendant')).toContain('-option-2');
+
+    fireEvent.keyDown(box, { key: 'Home' });
+    expect(box.getAttribute('aria-activedescendant')).toContain('-option-0');
+  });
+
+  it('closes the list on Tab so focus can move on', () => {
+    renderControlled();
+    const box = textbox();
+    fireEvent.focus(box);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    fireEvent.keyDown(box, { key: 'Tab' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
 });

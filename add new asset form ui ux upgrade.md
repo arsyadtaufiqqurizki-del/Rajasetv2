@@ -2,7 +2,7 @@
 
 **Tanggal:** 12 Oktober 2026  
 **Scope:** Modal `Add New Asset` — `src/components/AddAssetModal.tsx`, `src/components/AssetFormFields.tsx`, dan `src/components/ui/FormModal.tsx`  
-**Status:** Fase 1–4 selesai (12 Oktober 2026) — Fase 5–6 belum dikerjakan
+**Status:** Fase 1–6 selesai (12 Oktober 2026)
 
 ---
 
@@ -177,8 +177,8 @@ Validasi tahap awal cukup menangani kelengkapan, angka positif untuk Asset Units
 | 2. Struktur visual | Pecah markup `AssetFormFields` menjadi tiga section: Identity, Classification & value, Status & verification; susun ulang field dan teks bantu. | `src/components/AssetFormFields.tsx` | Form mudah dipindai dan urutan input sesuai pekerjaan staf. | ✅ Selesai 2026-10-12 |
 | 3. Modal dan aksi | Lebarkan panel khusus Add Asset, buat header/footer sticky, tampilkan counter wajib, dan perbaiki save/error feedback. | `src/components/AddAssetModal.tsx`, `src/components/ui/FormModal.tsx` | Pengguna selalu melihat konteks, kelengkapan, dan aksi utama. | ✅ Selesai 2026-10-12 |
 | 4. Autocomplete aksesibel | Upgrade API dan keyboard interaction pada AutocompleteInput tanpa mengubah alur master data. | `src/components/ui/AutocompleteInput.tsx` | Pilihan master data dapat dipakai dengan keyboard dan screen reader. | ✅ Selesai 2026-10-12 |
-| 5. Konsistensi Edit Asset | Terapkan struktur visual sama pada Edit Asset, tetapi pertahankan judul, data awal, dan label `Update Asset`. | `src/components/EditAssetModal.tsx` | Add dan Edit konsisten tanpa menduplikasi logika field. | ⏳ Belum (body field sudah ikut via `AssetFormFields` bersama; chrome modal belum disamakan) |
-| 6. Pengujian | Perbarui test yang sudah ada dan tambah skenario validasi, aturan Audited, save failure, fokus error, serta keyboard autocomplete. | `src/components/*.test.tsx`, `src/hooks/*.test.ts` | Perilaku data dan aksesibilitas utama terlindungi dari regresi. | ⏳ Sebagian (test validasi, counter, fokus error, toast, dan 5 test keyboard autocomplete sudah ditambah; skenario integrasi keyboard di modal belum) |
+| 5. Konsistensi Edit Asset | Terapkan struktur visual sama pada Edit Asset, tetapi pertahankan judul, data awal, dan label `Update Asset`. | `src/components/EditAssetModal.tsx` | Add dan Edit konsisten tanpa menduplikasi logika field. | ✅ Selesai 2026-10-12 |
+| 6. Pengujian | Perbarui test yang sudah ada dan tambah skenario validasi, aturan Audited, save failure, fokus error, serta keyboard autocomplete. | `src/components/*.test.tsx`, `src/hooks/*.test.ts` | Perilaku data dan aksesibilitas utama terlindungi dari regresi. | ✅ Selesai 2026-10-12 |
 
 ### Batas tanggung jawab komponen
 
@@ -222,7 +222,7 @@ Section dapat dimulai sebagai komponen lokal dalam `AssetFormFields.tsx`. Ekstra
 - [x] `Audited` langsung mengubah Verification menjadi Yes, mengisi tanggal bila kosong, dan menampilkan alasan di dekat kontrol.
 - [x] Saat simpan gagal, modal tetap terbuka dan semua input pengguna tetap utuh.
 - [x] Saat simpan berhasil, aset dibuat tepat satu kali, modal tertutup, dan form dikosongkan untuk pembukaan berikutnya.
-- [ ] Add Asset dan Edit Asset memakai struktur section yang sama, sambil mempertahankan perbedaan label dan data awal masing-masing.
+- [x] Add Asset dan Edit Asset memakai struktur section yang sama, sambil mempertahankan perbedaan label dan data awal masing-masing.
 - [x] Form, radio group, dan autocomplete dapat digunakan sepenuhnya dengan keyboard.
 - [x] Tidak ada perubahan pada nama field TypeScript atau kolom Supabase.
 
@@ -247,3 +247,7 @@ Jika dikerjakan bertahap, lakukan **Fase 1–3** lebih dahulu. Ketiganya memberi
 > **Update 12 Oktober 2026:** Fase 1–3 selesai dikerjakan dan terverifikasi (`tsc` bersih, eslint bersih, 38 file / 560 test lulus termasuk 6 test baru untuk counter, validasi, fokus error, dan toast). Catatan implementasi: `FormModal` memakai prop opt-in (`stickyFooter`, `noValidate`, dll) sehingga modal lain tidak berubah; `AutocompleteInput` baru mendapat passthrough `id`/`onBlur`/ARIA minimal (keyboard penuh tetap bagian Fase 4); body field Edit Asset otomatis ikut struktur baru lewat `AssetFormFields` bersama, tetapi chrome-nya (lebar panel, counter, sticky footer) masih menunggu Fase 5.
 
 > **Update 12 Oktober 2026 (Fase 4):** Autocomplete keyboard + ARIA selesai dan terverifikasi (`tsc` bersih, eslint 0 error, 39 file / 565 test lulus termasuk 5 test baru `AutocompleteInput.test.tsx`). Perilaku: Arrow Up/Down (+ Home/End, wrap-around) menggerakkan opsi aktif, Enter memilih, Escape menutup tanpa menutup modal (`stopPropagation`), Tab menutup, mouse hover menyinkronkan opsi aktif, opsi aktif di-`scrollIntoView` (dengan guard jsdom), dan toggle button single-tab-stop (`tabIndex={-1}`). API props tidak berubah (`name`, `value`, `onChange`, `options`, `required`, dll). Satu deviasi dari rencana: `role="combobox"` eksplisit tidak dipasang pada `<input>` — input tetap `textbox` dengan `aria-autocomplete="list"` + `aria-expanded`/`aria-controls`/`aria-activedescendant` dan `listbox`/`option` di daftar, supaya query `getByRole('combobox')` yang sudah ada untuk `<select>` (mis. di test reclassification) tidak pecah; screen reader tetap mengumumkan pola autocomplete. Berlaku otomatis untuk semua pemakai (`AssetFormFields` 3 field + `EditReclassificationModal` 3 field).
+
+> **Update 12 Oktober 2026 (Fase 5):** Chrome Edit Asset disamakan dengan Add Asset dan terverifikasi (`tsc` bersih, eslint 0 error, 39 file / 565 test lulus, tanpa test baru — 51 test Add/Edit existing tetap lulus). Yang disamakan: panel `max-w-4xl`, `stickyFooter` + `footerNote`, `noValidate`, counter `headerStatus` (termasuk alert `Complete N required fields to save`), `closeLabel`, subtitle tujuan, dan validasi terkelola via `validateAssetForm` (sebelumnya Edit tidak memvalidasi). Yang dipertahankan: judul `Edit Asset`, label `Update Asset`, `seed`/`assetToFormValues`, `errorPrefix 'Failed to update asset'`, dan early-return null saat `editingAsset` kosong. Tanpa toast sukses (Add punya, Edit tidak) agar perilaku close/clear Edit tidak berubah.
+
+> **Update 12 Oktober 2026 (Fase 6):** Pengujian selesai dan terverifikasi (`tsc` bersih, eslint 0 error, 39 file / 613 test lulus, +48 test baru). Yang ditambah: unit `countRequiredReady` (4) + `validateAssetForm` (9 incl. `it.each` cost/units/life, Unlimited-bypass, empty-default) di `assetForm.test.ts`; validasi `useEntityForm` (6: block+focus error pertama, touched semua, blur/change sync, clear setelah save sukses, clear saat resetKey berubah) di `useEntityForm.test.ts`; Add — section/guidance (5: 3 section + Verification details, pesan Audited, 3× master-data help, Unlimited help, life validation), save-failure pertahankan input (1), integrasi keyboard autocomplete di modal (3: ArrowDown+Enter+counter, filter+Enter, Escape tidak tutup modal); Edit — paritas validasi (5: counter 6/6, block+alert+focus, blur/clear, units/cost/life, pesan Audited), save-failure pertahankan input (1), integrasi keyboard (2: pilih + Escape); `AutocompleteInput` (3: wrap-around, Home/End, Tab-close). Tidak ada perubahan kode produksi — hanya test + status dokumen ini.

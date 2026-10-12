@@ -369,9 +369,6 @@ describe('AddAssetModal — managed validation', () => {
   });
 });
 describe('AddAssetModal — typing (B6 regression)', () => {
-  // Until B6 was fixed in ui/Modal, every keystroke re-ran the focus effect and moved
-  // focus to the X button, so typing a space closed the modal and threw the form away.
-  // These two replace the "known defect" block that pinned the broken behaviour.
   it('keeps focus in the field across keystrokes', async () => {
     const user = userEvent.setup();
     render(<AddAssetModal />);
@@ -403,5 +400,122 @@ describe('AddAssetModal — typing (B6 regression)', () => {
 
     expect(field('assetCost').value).toBe('2,499');
     expect(document.activeElement).toBe(field('assetCost'));
+  });
+});
+
+describe('AddAssetModal — Fase 6 sections and inline guidance', () => {
+  it('renders the three Fase 2 sections plus the Verification details group', () => {
+    render(<AddAssetModal />);
+
+    expect(screen.getByRole('heading', { name: 'Identity' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Classification & value' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Status & verification' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Verification details' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Form sections')).toBeInTheDocument();
+  });
+
+  it('explains Audited auto-verification inline while Audited is selected', async () => {
+    const user = userEvent.setup();
+    render(<AddAssetModal />);
+
+    expect(
+      screen.getByText('Audited assets are verified automatically.')
+    ).toBeInTheDocument();
+
+    await user.click(radio('Listed', 'Non-Listed'));
+
+    expect(
+      screen.queryByText('Audited assets are verified automatically.')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Choose Yes to set a verification date.')
+    ).toBeInTheDocument();
+  });
+
+  it('tells the user a new master-data value will be accepted', () => {
+    render(<AddAssetModal />);
+
+    expect(
+      screen.getAllByText('Select an existing value or type a new one.')
+    ).toHaveLength(3);
+  });
+
+  it('explains Unlimited as having no depreciation end date', async () => {
+    const user = userEvent.setup();
+    render(<AddAssetModal />);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Unlimited' }));
+
+    expect(screen.getByText('No depreciation end date.')).toBeInTheDocument();
+  });
+
+  it('rejects a non-positive useful life without saving', () => {
+    render(<AddAssetModal />);
+
+    fillRequiredFields();
+    setField('lifeInMonths', '0');
+    submit();
+
+    expect(mockAddAsset).not.toHaveBeenCalled();
+    expect(screen.getByText('Useful life must be greater than 0.')).toBeInTheDocument();
+  });
+});
+
+describe('AddAssetModal — Fase 6 save failure keeps user input', () => {
+  it('leaves every typed value in place so the user can retry', async () => {
+    mockAddAsset.mockRejectedValue(new Error('network down'));
+    render(<AddAssetModal />);
+
+    fillRequiredFields();
+    setField('assetDescription', 'MacBook Pro M3');
+    submit();
+
+    await screen.findByText('Failed to save asset: network down');
+    expect(field('assetNumber').value).toBe('AST-2026-001');
+    expect(field('assetDescription').value).toBe('MacBook Pro M3');
+    expect(field('assetCost').value).toBe('2,499.00');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('AddAssetModal — Fase 6 autocomplete keyboard integration', () => {
+  it('picks a subsidiary with ArrowDown + Enter and bumps the required counter', () => {
+    render(<AddAssetModal />);
+
+    const subsidiary = field('subsidiary');
+    fireEvent.focus(subsidiary);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    fireEvent.keyDown(subsidiary, { key: 'ArrowDown' });
+    fireEvent.keyDown(subsidiary, { key: 'Enter' });
+
+    expect(subsidiary.value).toBe('PT Raja Prima');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 6 required ready')).toBeInTheDocument();
+  });
+
+  it('filters while typing, then picks the filtered subsidiary with the keyboard', () => {
+    render(<AddAssetModal />);
+
+    const subsidiary = field('subsidiary');
+    setField('subsidiary', 'prima');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+
+    fireEvent.keyDown(subsidiary, { key: 'Enter' });
+    expect(subsidiary.value).toBe('PT Raja Prima');
+  });
+
+  it('closes the suggestion list on Escape without closing the modal', () => {
+    render(<AddAssetModal />);
+
+    const subsidiary = field('subsidiary');
+    fireEvent.focus(subsidiary);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    fireEvent.keyDown(subsidiary, { key: 'Escape' });
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(mockSetIsAddModalOpen).not.toHaveBeenCalled();
   });
 });

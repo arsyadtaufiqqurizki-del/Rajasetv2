@@ -220,3 +220,94 @@ describe('useEntityForm — handleSubmit', () => {
     expect(result.current.values.name).toBe('Ada');
   });
 });
+
+describe('useEntityForm — client validation (Fase 1)', () => {
+  const validate = (values: Values) => {
+    const errors: Partial<Record<string, string>> = {};
+    if (values.name.trim() === '') errors.name = 'Name is required.';
+    return errors;
+  };
+
+  function renderValidated() {
+    return renderHook(() =>
+      useEntityForm({ initialValues: BLANK, resetKey: true, errorPrefix: 'Failed', validate }),
+    );
+  }
+
+  it('blocks the save, exposes field errors and focuses the first error', async () => {
+    const input = document.createElement('input');
+    input.setAttribute('name', 'name');
+    document.body.appendChild(input);
+    try {
+      const save = vi.fn().mockResolvedValue(undefined);
+      const { result } = renderValidated();
+
+      await act(() => result.current.handleSubmit(save)(submitEvent()));
+
+      expect(save).not.toHaveBeenCalled();
+      expect(result.current.fieldErrors).toEqual({ name: 'Name is required.' });
+      expect(document.activeElement).toBe(input);
+    } finally {
+      input.remove();
+    }
+  });
+
+  it('marks every field touched on a blocked submit', async () => {
+    const { result } = renderValidated();
+
+    await act(() =>
+      result.current.handleSubmit(vi.fn().mockResolvedValue(undefined))(submitEvent()),
+    );
+
+    expect(result.current.touched).toEqual({ name: true, note: true });
+  });
+
+  it('flags a touched-but-empty field on blur and clears it once valid', () => {
+    const { result } = renderValidated();
+
+    act(() => result.current.handleBlur({ target: { name: 'name' } } as React.FocusEvent<HTMLInputElement>));
+    expect(result.current.fieldErrors.name).toBe('Name is required.');
+
+    act(() => result.current.handleChange(changeEvent('name', 'Ada')));
+    expect(result.current.fieldErrors.name).toBeUndefined();
+  });
+
+  it('does not validate untouched fields on change', () => {
+    const { result } = renderValidated();
+
+    act(() => result.current.handleChange(changeEvent('note', 'hello')));
+    expect(result.current.fieldErrors).toEqual({});
+  });
+
+  it('clears field errors after the next successful save', async () => {
+    const { result } = renderValidated();
+
+    await act(() =>
+      result.current.handleSubmit(vi.fn().mockResolvedValue(undefined))(submitEvent()),
+    );
+    expect(result.current.fieldErrors.name).toBe('Name is required.');
+
+    act(() => result.current.handleChange(changeEvent('name', 'Ada')));
+    await act(() =>
+      result.current.handleSubmit(vi.fn().mockResolvedValue(undefined))(submitEvent()),
+    );
+    expect(result.current.fieldErrors).toEqual({});
+  });
+
+  it('clears field errors when the reset key changes', async () => {
+    const { result, rerender } = renderHook(
+      ({ open }) =>
+        useEntityForm({ initialValues: BLANK, resetKey: open, errorPrefix: 'Failed', validate }),
+      { initialProps: { open: true } },
+    );
+
+    await act(() =>
+      result.current.handleSubmit(vi.fn().mockResolvedValue(undefined))(submitEvent()),
+    );
+    expect(result.current.fieldErrors.name).toBe('Name is required.');
+
+    rerender({ open: false });
+    expect(result.current.fieldErrors).toEqual({});
+    expect(result.current.touched).toEqual({});
+  });
+});
