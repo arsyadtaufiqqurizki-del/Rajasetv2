@@ -8,7 +8,7 @@ import type { Asset } from '../types/asset';
 // with AddAssetModal, and §4 Step 6 lists four differences that must survive that
 // merge. Each one has a test below:
 //   1. Edit re-formats assetCost on hydration; Add does not.
-//   2. Edit says "Edit Asset" / "Update Asset"; Add says "Add New Asset" / "Save Asset".
+//   2. Edit says "Edit Asset" / "Update Asset"; Add says "Add new asset" / "Save Asset".
 //   3. Edit returns null when editingAsset is empty; Add always mounts.
 //   4. Edit reports "Failed to update asset"; Add reports "Failed to save asset".
 
@@ -115,7 +115,7 @@ describe('EditAssetModal — hydration from editingAsset', () => {
     expect(radio('Item Status', 'Asset').checked).toBe(true);
     expect(radio('Listed', 'Audited').checked).toBe(true);
     expect(radio('Verification', 'Yes').checked).toBe(true);
-    expect(radio('Status', 'Active').checked).toBe(true);
+    expect(radio('Current Status', 'Active').checked).toBe(true);
   });
 
   it.each([

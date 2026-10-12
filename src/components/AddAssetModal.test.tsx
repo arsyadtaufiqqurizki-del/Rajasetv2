@@ -272,10 +272,10 @@ describe('AddAssetModal — Unlimited life checkbox', () => {
 });
 
 describe('AddAssetModal — chrome', () => {
-  it('is titled "Add New Asset" with a "Save Asset" submit button', () => {
+  it('is titled "Add new asset" with a "Save Asset" submit button', () => {
     render(<AddAssetModal />);
 
-    expect(screen.getByRole('heading', { name: 'Add New Asset' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add new asset' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Asset' })).toBeInTheDocument();
   });
 
@@ -298,6 +298,76 @@ describe('AddAssetModal — chrome', () => {
   });
 });
 
+describe('AddAssetModal — required-fields counter', () => {
+  it('shows the purpose subtitle, the footer note and "0 of 6 required ready" on open', () => {
+    render(<AddAssetModal />);
+
+    expect(
+      screen.getByText('Record an asset from purchase or physical inventory.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Required fields marked *.')).toBeInTheDocument();
+    expect(screen.getByText('0 of 6 required ready')).toBeInTheDocument();
+  });
+
+  it('counts filled required fields as they are entered', () => {
+    render(<AddAssetModal />);
+
+    setField('assetBook', 'Corporate');
+    expect(screen.getByText('1 of 6 required ready')).toBeInTheDocument();
+
+    fillRequiredFields();
+    expect(screen.getByText('6 of 6 required ready')).toBeInTheDocument();
+  });
+});
+
+describe('AddAssetModal — managed validation', () => {
+  it('blocks save on an empty form, shows inline errors, an alert summary and focuses the first error', () => {
+    render(<AddAssetModal />);
+
+    submit();
+
+    expect(mockAddAsset).not.toHaveBeenCalled();
+    expect(screen.getByText('Asset Book is required.')).toBeInTheDocument();
+    expect(screen.getByText('Asset Number is required.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Complete 6 required fields to save.');
+    expect(document.activeElement).toBe(field('assetBook'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('flags a touched-but-empty required field on blur and clears the error once valid', () => {
+    render(<AddAssetModal />);
+
+    fireEvent.blur(field('assetBook'));
+    expect(screen.getByText('Asset Book is required.')).toBeInTheDocument();
+
+    setField('assetBook', 'Corporate');
+    expect(screen.queryByText('Asset Book is required.')).not.toBeInTheDocument();
+  });
+
+  it('rejects non-positive units and an unparseable cost', () => {
+    mockAddAsset.mockResolvedValue(undefined);
+    render(<AddAssetModal />);
+
+    fillRequiredFields();
+    setField('assetUnits', '0');
+    setField('assetCost', '.');
+    submit();
+
+    expect(mockAddAsset).not.toHaveBeenCalled();
+    expect(screen.getByText('Asset units must be greater than 0.')).toBeInTheDocument();
+    expect(screen.getByText('Enter a valid cost greater than 0.')).toBeInTheDocument();
+  });
+
+  it('shows a toast naming the asset number after a successful save', async () => {
+    mockAddAsset.mockResolvedValue(undefined);
+    render(<AddAssetModal />);
+
+    fillRequiredFields();
+    submit();
+
+    expect(await screen.findByText('Asset AST-2026-001 saved.')).toBeInTheDocument();
+  });
+});
 describe('AddAssetModal — typing (B6 regression)', () => {
   // Until B6 was fixed in ui/Modal, every keystroke re-ran the focus effect and moved
   // focus to the X button, so typing a space closed the modal and threw the form away.

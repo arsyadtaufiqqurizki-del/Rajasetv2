@@ -1,4 +1,4 @@
-import { formatCostInput } from './money';
+import { formatCostInput, parseCost } from './money';
 import type { Asset, AssetInput } from '../types/asset';
 
 /**
@@ -47,6 +47,56 @@ export const EMPTY_ASSET_FORM: AssetFormValues = {
   verificationDate: '',
   itemStatus: '',
 };
+
+export const REQUIRED_ASSET_FIELDS = [
+  'assetBook',
+  'subsidiary',
+  'assetNumber',
+  'assetDescription',
+  'assetCost',
+  'datePlaceInService',
+] as const;
+
+export type RequiredAssetField = (typeof REQUIRED_ASSET_FIELDS)[number];
+
+const REQUIRED_ASSET_LABELS: Record<RequiredAssetField, string> = {
+  assetBook: 'Asset Book',
+  subsidiary: 'Subsidiary',
+  assetNumber: 'Asset Number',
+  assetDescription: 'Asset Description',
+  assetCost: 'Asset Cost',
+  datePlaceInService: 'Date Placed in Service',
+};
+
+export function countRequiredReady(values: AssetFormValues): number {
+  return REQUIRED_ASSET_FIELDS.filter(field => values[field].trim() !== '').length;
+}
+
+export function validateAssetForm(
+  values: AssetFormValues,
+): Partial<Record<keyof AssetFormValues, string>> {
+  const errors: Partial<Record<keyof AssetFormValues, string>> = {};
+  for (const field of REQUIRED_ASSET_FIELDS) {
+    if (values[field].trim() === '') {
+      errors[field] = `${REQUIRED_ASSET_LABELS[field]} is required.`;
+    }
+  }
+  if (values.assetCost.trim() !== '' && parseCost(values.assetCost) <= 0) {
+    errors.assetCost = 'Enter a valid cost greater than 0.';
+  }
+  const units = Number(values.assetUnits);
+  if (values.assetUnits.trim() !== '' && (!Number.isFinite(units) || units <= 0)) {
+    errors.assetUnits = 'Asset units must be greater than 0.';
+  }
+  if (
+    values.lifeInMonths !== 'Unlimited' &&
+    values.lifeInMonths.trim() !== '' &&
+    (!Number.isFinite(Number(values.lifeInMonths)) || Number(values.lifeInMonths) <= 0)
+  ) {
+    errors.lifeInMonths = 'Useful life must be greater than 0.';
+  }
+  return errors;
+}
 
 /** Form values -> the payload addAsset/updateAsset take: commas out of the cost, verification back to a boolean. */
 export function toAssetPayload(values: AssetFormValues): AssetInput {

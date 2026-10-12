@@ -40,7 +40,8 @@ export default function Modal({ isOpen, onClose, children, labelledBy, className
     document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
-    const initialFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    const autofocusTarget = panel?.querySelector<HTMLElement>('[data-autofocus="true"]');
+    const initialFocusable = autofocusTarget ?? panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     (initialFocusable ?? panel)?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
