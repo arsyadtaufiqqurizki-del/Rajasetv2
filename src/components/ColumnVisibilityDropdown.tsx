@@ -8,6 +8,7 @@ interface ColumnVisibilityDropdownProps {
   visibleColumns: Set<string>;
   onToggleColumn: (columnId: string) => void;
   onShowAll: () => void;
+  fullWidth?: boolean;
 }
 
 export default function ColumnVisibilityDropdown({
@@ -15,6 +16,7 @@ export default function ColumnVisibilityDropdown({
   visibleColumns,
   onToggleColumn,
   onShowAll,
+  fullWidth = false,
 }: ColumnVisibilityDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ export default function ColumnVisibilityDropdown({
   };
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className={cn('relative', fullWidth && 'w-full')}>
       <button
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
@@ -70,7 +72,10 @@ export default function ColumnVisibilityDropdown({
         aria-expanded={isOpen}
         aria-controls={listId}
         aria-activedescendant={isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined}
-        className="flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm"
+        className={cn(
+          "flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm",
+          fullWidth && "w-full justify-center"
+        )}
       >
         <Columns3 className="h-4 w-4" />
         Columns
@@ -82,7 +87,7 @@ export default function ColumnVisibilityDropdown({
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 min-w-[220px] w-max right-0 overflow-hidden rounded-md bg-surface border border-outline-variant shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+        <div className={cn("absolute z-50 mt-1 min-w-[220px] w-max overflow-hidden rounded-md bg-surface border border-outline-variant shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none", fullWidth ? "left-0 max-w-[calc(100vw-2rem)]" : "right-0")}>
           <div className="flex items-center justify-between gap-4 py-2 px-3 border-b border-outline-variant">
             <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Show/Hide Columns</span>
             <button

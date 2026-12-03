@@ -38,6 +38,17 @@ export function formatCompactCurrency(value: number): string {
   }).format(value);
 }
 
+/** "$276.13M" — compact notation with cents-scale precision for narrow KPI cards. */
+export function formatCompactCurrencyPrecise(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 /** "1.2M" — compact notation, no currency symbol (chart axis ticks). */
 export function formatCompactNumber(value: number): string {
   return new Intl.NumberFormat('en-US', {

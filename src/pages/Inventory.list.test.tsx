@@ -68,7 +68,7 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
   };
 }
 
-/** 12 rows, so the default page size of 10 produces two pages. */
+/** 30 rows, so the default page size of 25 produces two pages. */
 function makeAssets(count: number): Asset[] {
   return Array.from({ length: count }, (_, i) =>
     makeAsset({
@@ -103,25 +103,25 @@ async function confirmBulkDelete(user: ReturnType<typeof userEvent.setup>, text 
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  assets = makeAssets(12);
+  assets = makeAssets(30);
   mockDeleteMultiple.mockResolvedValue(undefined);
   mockDeleteAll.mockResolvedValue(undefined);
   mockDeleteAsset.mockResolvedValue(undefined);
 });
 
 describe('Inventory — pagination', () => {
-  it('shows 10 rows on page 1 and the remainder on page 2', async () => {
+  it('shows 25 rows on page 1 and the remainder on page 2', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(screen.getByText('Showing 1–10 of 12 assets')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–25 of 30 assets')).toBeInTheDocument();
     expect(screen.getByText('Asset 1')).toBeInTheDocument();
-    expect(screen.queryByText('Asset 11')).not.toBeInTheDocument();
+    expect(screen.queryByText('Asset 26')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next page' }));
 
-    expect(screen.getByText('Showing 11–12 of 12 assets')).toBeInTheDocument();
-    expect(screen.getByText('Asset 11')).toBeInTheDocument();
+    expect(screen.getByText('Showing 26–30 of 30 assets')).toBeInTheDocument();
+    expect(screen.getByText('Asset 26')).toBeInTheDocument();
     expect(screen.queryByText('Asset 1')).not.toBeInTheDocument();
   });
 });
@@ -133,7 +133,7 @@ describe('Inventory — row selection', () => {
 
     await user.click(tableCheckboxes()[0]);
 
-    expect(screen.getByText(/assets selected/)).toHaveTextContent('12');
+    expect(screen.getByText(/assets selected/)).toHaveTextContent('30');
   });
 
   it('toggles a single row and clears the bulk bar at zero', async () => {
@@ -174,7 +174,9 @@ describe('Inventory — bulk delete routing (deleteAll vs deleteMultiple)', () =
 
     await waitFor(() => expect(mockDeleteMultiple).toHaveBeenCalledTimes(1));
     expect(mockDeleteAll).not.toHaveBeenCalled();
-    expect(mockDeleteMultiple.mock.calls[0][0]).toEqual(['a-11', 'a-12']);
+    expect(mockDeleteMultiple.mock.calls[0][0]).toEqual(
+      assets.filter(asset => asset.subsidiary === 'PT B').map(asset => asset.id)
+    );
   });
 
   it('deletes nothing until the confirmation text is exactly DELETE', async () => {
@@ -200,17 +202,17 @@ describe('Inventory — persisted page size', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.selectOptions(screen.getByRole('combobox'), '25');
+    await user.selectOptions(screen.getByRole('combobox'), '10');
 
-    expect(localStorage.getItem('rajaset:inventory:pageSize')).toBe('25');
-    expect(screen.getByText('Showing 1–12 of 12 assets')).toBeInTheDocument();
+    expect(localStorage.getItem('rajaset:inventory:pageSize')).toBe('10');
+    expect(screen.getByText('Showing 1–10 of 30 assets')).toBeInTheDocument();
   });
 
   it('restores the persisted page size on mount', () => {
     localStorage.setItem('rajaset:inventory:pageSize', '50');
     renderPage();
 
-    expect(screen.getByText('Showing 1–12 of 12 assets')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–30 of 30 assets')).toBeInTheDocument();
     expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('50');
   });
 });

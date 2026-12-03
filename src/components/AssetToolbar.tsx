@@ -13,6 +13,8 @@ interface AssetToolbarProps {
   filteredCount: number;
   isExporting: boolean;
   onExport: (scope: 'all' | 'selected', columnsScope: 'visible' | 'all') => void;
+  showAddButton?: boolean;
+  fullWidth?: boolean;
 }
 
 interface MenuItem {
@@ -34,6 +36,8 @@ export default function AssetToolbar({
   filteredCount,
   isExporting,
   onExport,
+  showAddButton = true,
+  fullWidth = false,
 }: AssetToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dataMenuRef = useRef<HTMLDivElement>(null);
@@ -123,7 +127,7 @@ export default function AssetToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className={cn("flex flex-wrap items-center gap-3", fullWidth && "w-full")}>
       <input
         type="file"
         accept=".csv"
@@ -131,7 +135,7 @@ export default function AssetToolbar({
         className="hidden"
         onChange={onImportCSV}
       />
-      <div ref={dataMenuRef} className="relative">
+      <div ref={dataMenuRef} className={cn("relative", fullWidth && "w-full")}>
         <button
           type="button"
           onClick={() => setIsDataMenuOpen(prev => !prev)}
@@ -141,7 +145,10 @@ export default function AssetToolbar({
           aria-expanded={isDataMenuOpen}
           aria-controls={menuId}
           aria-activedescendant={isDataMenuOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined}
-          className="flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed",
+            fullWidth && "w-full justify-center"
+          )}
         >
           {isExporting || isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
           Data
@@ -149,7 +156,7 @@ export default function AssetToolbar({
         </button>
 
         {isDataMenuOpen && (
-          <ul id={menuId} role="menu" className="absolute z-50 mt-1 min-w-[260px] w-max overflow-hidden rounded-md bg-surface border border-outline-variant py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+          <ul id={menuId} role="menu" className={cn("absolute z-50 mt-1 min-w-[260px] w-max overflow-hidden rounded-md bg-surface border border-outline-variant py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none", fullWidth && "right-0 max-w-[calc(100vw-2rem)]")}>
             {menuItems.map((item, index) => (
               <li key={item.key} role="presentation">
                 {item.key === 'export-all-columns' && <div className="my-1 border-t border-outline-variant" role="separator" />}
@@ -197,13 +204,15 @@ export default function AssetToolbar({
         isOpen={isTemplateModalOpen}
         onClose={() => setIsTemplateModalOpen(false)}
       />
-      <button
-        onClick={onAddNew}
-        className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-md hover:opacity-90 font-medium text-sm transition-opacity shadow-sm"
-      >
-        <Plus className="h-4 w-4" />
-        Add New Asset
-      </button>
+      {showAddButton && (
+        <button
+          onClick={onAddNew}
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-md hover:opacity-90 font-medium text-sm transition-opacity shadow-sm"
+        >
+          <Plus className="h-4 w-4" />
+          Add New Asset
+        </button>
+      )}
     </div>
   );
 }

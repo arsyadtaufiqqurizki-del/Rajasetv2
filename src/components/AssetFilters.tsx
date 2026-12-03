@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronUp, ChevronDown, Filter, Search, X } from 'lucide-react';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
+import BottomSheet from './ui/BottomSheet';
 import type { AssetFilterActions, AssetFilterValues, FilterChip } from '../hooks/useAssetFilters';
 
 export interface AssetFilterOptions {
@@ -16,10 +17,13 @@ interface AssetFiltersProps {
   actions: AssetFilterActions;
   options: AssetFilterOptions;
   activeFilters: FilterChip[];
+  isMobile?: boolean;
 }
 
+const SHEET_TITLE_ID = 'asset-filter-sheet-title';
+
 export default function AssetFilters({
-  filters, actions, options, activeFilters,
+  filters, actions, options, activeFilters, isMobile = false,
 }: AssetFiltersProps) {
   const {
     subsidiaries, categories1, categories2, itemStatuses, uniqueStatuses,
@@ -35,29 +39,235 @@ export default function AssetFilters({
   ].filter(Boolean).length;
 
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = useState(() => hiddenActiveCount > 0);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
 
-  return (
-    <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant flex flex-col gap-3 shadow-sm">
-      <div className="flex flex-wrap gap-4 items-center">
-        <span className="text-xs font-semibold text-on-surface-variant uppercase flex items-center gap-1.5 tracking-wider">
-          <Filter className="h-4 w-4" /> Filters
-          {activeFilters.length > 0 && (
-            <span className="flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold normal-case tracking-normal">
-              {activeFilters.length}
-            </span>
-          )}
-        </span>
-        <div className="flex-1 flex flex-wrap gap-2.5 items-center">
-          <div className="relative min-w-[200px] flex-1 sm:flex-none">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-               <Search className="h-4 w-4 text-on-surface-variant" />
+  const activeFilterCount = activeFilters.filter(chip => chip.id !== 'search').length;
+
+  const renderChips = (className: string) => (
+    activeFilters.length > 0 && (
+      <div className={className}>
+        {activeFilters.map(chip => (
+          <span
+            key={chip.id}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-high py-1 pl-3 pr-1.5 text-xs text-on-surface"
+          >
+            {chip.label}
+            <button
+              type="button"
+              onClick={chip.onRemove}
+              className="rounded-full p-0.5 text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-error"
+              aria-label={`Remove filter ${chip.label}`}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+    )
+  );
+
+  if (isMobile) {
+    return (
+      <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-2.5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <Search className="h-4 w-4 text-on-surface-variant" />
             </div>
             <input
               type="text"
               placeholder="Search by ID or Description..."
               value={filters.searchQuery}
               onChange={(e) => actions.setSearchQuery(e.target.value)}
-              className="w-full bg-surface border border-outline-variant rounded-md text-sm py-1.5 pl-9 pr-3 focus:outline-none focus:ring-1 focus:ring-primary text-on-surface"
+              className="h-9 w-full rounded-md border border-outline-variant bg-surface pl-9 pr-3 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isSheetOpen}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface shadow-sm transition-colors hover:border-primary hover:text-primary"
+          >
+            <Filter className="h-4 w-4" />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {renderChips('mt-2 flex gap-1.5 overflow-x-auto pb-0.5')}
+
+        <BottomSheet
+          isOpen={isSheetOpen}
+          onClose={() => setIsSheetOpen(false)}
+          title="Filters"
+          labelledBy={SHEET_TITLE_ID}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onClearFilters}
+                disabled={activeFilters.length === 0}
+                className="h-10 rounded-md border border-outline-variant bg-surface text-sm font-medium text-on-surface transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Clear Filters
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSheetOpen(false)}
+                className="h-10 rounded-md bg-primary text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+              >
+                Apply Filters
+              </button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <MultiSelectDropdown
+              placeholder="All Subsidiaries"
+              options={subsidiaries}
+              selected={filters.subsidiary}
+              onChange={actions.setSubsidiary}
+              fullWidth
+            />
+            <MultiSelectDropdown
+              placeholder="All Asset Classes"
+              options={categories1}
+              selected={filters.category}
+              onChange={actions.setCategory}
+              fullWidth
+            />
+            <MultiSelectDropdown
+              placeholder="All Statuses"
+              options={uniqueStatuses}
+              selected={filters.status}
+              onChange={actions.setStatus}
+              fullWidth
+            />
+
+            <button
+              type="button"
+              onClick={() => setIsMoreFiltersOpen(prev => !prev)}
+              aria-expanded={isMoreFiltersOpen}
+              aria-controls="asset-more-filters-panel"
+              className="flex items-center justify-between rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface-variant transition-colors hover:border-primary hover:text-primary"
+            >
+              <span className="flex items-center gap-1.5">
+                More filters
+                {hiddenActiveCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                    {hiddenActiveCount}
+                  </span>
+                )}
+              </span>
+              {isMoreFiltersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {isMoreFiltersOpen && (
+              <div id="asset-more-filters-panel" className="flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <MultiSelectDropdown
+                  placeholder="All Locations"
+                  options={categories2}
+                  selected={filters.location}
+                  onChange={actions.setLocation}
+                  searchable
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Listed"
+                  options={['Audited', 'Non-Listed']}
+                  selected={filters.listed}
+                  onChange={actions.setListed}
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Verification"
+                  options={['Yes', 'No']}
+                  selected={filters.verification}
+                  onChange={actions.setVerification}
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Item Statuses"
+                  options={itemStatuses}
+                  selected={filters.itemStatus}
+                  onChange={actions.setItemStatus}
+                  fullWidth
+                />
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs text-on-surface-variant">In service (MM/DD/YYYY)</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      lang="en-GB"
+                      value={filters.dateFrom}
+                      onChange={(e) => actions.setDateFrom(e.target.value)}
+                      aria-label="Date place in service from (MM/DD/YYYY)"
+                      className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <input
+                      type="date"
+                      lang="en-GB"
+                      value={filters.dateTo}
+                      onChange={(e) => actions.setDateTo(e.target.value)}
+                      aria-label="Date place in service to (MM/DD/YYYY)"
+                      className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    placeholder="Min cost"
+                    value={filters.costMin}
+                    onChange={(e) => actions.setCostMin(e.target.value)}
+                    className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Max cost"
+                    value={filters.costMax}
+                    onChange={(e) => actions.setCostMax(e.target.value)}
+                    className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            )}
+
+            {renderChips('flex flex-wrap gap-2 pt-1')}
+          </div>
+        </BottomSheet>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          <Filter className="h-4 w-4" />
+          Filters
+          {activeFilters.length > 0 && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold normal-case tracking-normal text-on-primary">
+              {activeFilters.length}
+            </span>
+          )}
+        </span>
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[200px] flex-1 sm:flex-none">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <Search className="h-4 w-4 text-on-surface-variant" />
+            </div>
+            <input
+              type="text"
+              placeholder="Search by ID or Description..."
+              value={filters.searchQuery}
+              onChange={(e) => actions.setSearchQuery(e.target.value)}
+              className="w-full rounded-md border border-outline-variant bg-surface py-1.5 pl-9 pr-3 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <MultiSelectDropdown
@@ -83,11 +293,11 @@ export default function AssetFilters({
             onClick={() => setIsMoreFiltersOpen(prev => !prev)}
             aria-expanded={isMoreFiltersOpen}
             aria-controls="asset-more-filters-panel"
-            className="flex items-center gap-1.5 bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-3 text-on-surface-variant hover:text-primary hover:border-primary transition-colors"
+            className="flex items-center gap-1.5 rounded-md border border-outline-variant bg-surface px-3 py-1.5 text-sm text-on-surface-variant transition-colors hover:border-primary hover:text-primary"
           >
             More filters
             {hiddenActiveCount > 0 && (
-              <span className="flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
                 {hiddenActiveCount}
               </span>
             )}
@@ -97,14 +307,14 @@ export default function AssetFilters({
         <button
           onClick={onClearFilters}
           disabled={activeFilters.length === 0}
-          className="text-sm font-medium text-secondary hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-secondary"
+          className="text-sm font-medium text-secondary transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-secondary"
         >
           Clear Filters
         </button>
       </div>
 
       {isMoreFiltersOpen && (
-        <div id="asset-more-filters-panel" className="flex flex-wrap gap-2.5 items-center p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+        <div id="asset-more-filters-panel" className="flex flex-wrap items-center gap-2.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
           <MultiSelectDropdown
             placeholder="All Locations"
             options={categories2}
@@ -131,7 +341,7 @@ export default function AssetFilters({
             onChange={actions.setItemStatus}
           />
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-on-surface-variant whitespace-nowrap" title="This field shows dates using your browser/OS date format, which may not match the DD/MM/YYYY used in the table">
+            <span className="whitespace-nowrap text-xs text-on-surface-variant" title="This field shows dates using your browser/OS date format, which may not match the DD/MM/YYYY used in the table">
               In service (MM/DD/YYYY):
             </span>
             <input
@@ -140,7 +350,7 @@ export default function AssetFilters({
               value={filters.dateFrom}
               onChange={(e) => actions.setDateFrom(e.target.value)}
               aria-label="Date place in service from (MM/DD/YYYY)"
-              className="bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-2.5 focus:outline-none focus:ring-1 focus:ring-primary text-on-surface"
+              className="rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
             />
             <span className="text-xs text-on-surface-variant">to</span>
             <input
@@ -149,7 +359,7 @@ export default function AssetFilters({
               value={filters.dateTo}
               onChange={(e) => actions.setDateTo(e.target.value)}
               aria-label="Date place in service to (MM/DD/YYYY)"
-              className="bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-2.5 focus:outline-none focus:ring-1 focus:ring-primary text-on-surface"
+              className="rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -158,7 +368,7 @@ export default function AssetFilters({
               placeholder="Min cost"
               value={filters.costMin}
               onChange={(e) => actions.setCostMin(e.target.value)}
-              className="w-28 bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-2.5 focus:outline-none focus:ring-1 focus:ring-primary text-on-surface"
+              className="w-28 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
             />
             <span className="text-xs text-on-surface-variant">-</span>
             <input
@@ -166,32 +376,13 @@ export default function AssetFilters({
               placeholder="Max cost"
               value={filters.costMax}
               onChange={(e) => actions.setCostMax(e.target.value)}
-              className="w-28 bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-2.5 focus:outline-none focus:ring-1 focus:ring-primary text-on-surface"
+              className="w-28 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
         </div>
       )}
 
-      {activeFilters.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {activeFilters.map(chip => (
-            <span
-              key={chip.id}
-              className="flex items-center gap-1.5 bg-surface-container-high border border-outline-variant rounded-full pl-3 pr-1.5 py-1 text-xs text-on-surface"
-            >
-              {chip.label}
-              <button
-                type="button"
-                onClick={chip.onRemove}
-                className="p-0.5 rounded-full hover:bg-surface-container-highest text-on-surface-variant hover:text-error transition-colors"
-                aria-label={`Remove filter ${chip.label}`}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      {renderChips('flex flex-wrap gap-2')}
     </div>
   );
 }

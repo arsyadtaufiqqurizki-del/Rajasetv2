@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect, useCallback, type ChangeEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { logActivity } from '../lib/activityLogger';
-import { AlertCircle, AlertTriangle, Edit2, Trash2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Edit2, Plus, Trash2 } from 'lucide-react';
 import { useAsset, type Asset } from '../contexts/AssetContext';
 import { useAssetFilters } from '../hooks/useAssetFilters';
+import { useIsMobile } from '../hooks/useMediaQuery';
 import { sanitizeCell, toCsvBlob, downloadBlob } from '../lib/csv';
 import { computeBookValue } from '../lib/depreciation';
 import { startOfToday } from '../lib/dates';
-import { parseCost, formatCurrency } from '../lib/money';
+import { parseCost } from '../lib/money';
 import {
   MAX_IMPORT_ROWS,
   buildExportRows,
@@ -21,6 +22,8 @@ import {
 import AssetToolbar from '../components/AssetToolbar';
 import AssetFilters from '../components/AssetFilters';
 import AssetTable, { ASSET_COLUMNS, DEFAULT_VISIBLE_COLUMNS, ASSET_CSV_FIELDS } from '../components/AssetTable';
+import AssetCardList from '../components/AssetCardList';
+import InventoryKpis from '../components/InventoryKpis';
 import AssetDetailPanel from '../components/AssetDetailPanel';
 import Pagination from '../components/ui/Pagination';
 import { useRowSelection } from '../hooks/useRowSelection';
@@ -56,7 +59,10 @@ export default function Inventory() {
   const pagination = usePagination({
     storageKey: PAGE_SIZE_KEY,
     pageSizeOptions: PAGE_SIZE_OPTIONS,
+    defaultPageSize: 25,
   });
+
+  const isMobile = useIsMobile();
 
   const { visibleColumns, toggleColumn, showAll: showAllColumns } = useColumnVisibility(
     'rajaset:inventory:columns',
@@ -331,18 +337,55 @@ export default function Inventory() {
   }, [selectedAssets, bulkUpdateAssets, selection]);
 
   return (
-    <div className="flex flex-col gap-6 w-full h-[calc(100vh-11rem)] min-h-[600px]">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight text-on-surface">Asset Inventory</h2>
-          <p className="text-sm text-on-surface-variant mt-1">Manage and track enterprise assets across all subsidiaries.</p>
+    <div className="flex w-full min-w-0 flex-col gap-3 overflow-x-hidden md:h-[calc(100vh-11rem)] md:min-h-[600px] md:gap-6">
+      <div className="flex items-start justify-between gap-3 md:items-center">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-bold tracking-tight text-on-surface md:text-3xl">Asset Inventory</h2>
+            {isMobile && (
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(true)}
+                className="ml-auto flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 text-[11px] font-semibold text-on-primary shadow-sm transition-opacity hover:opacity-90"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add New Asset
+              </button>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-on-surface-variant md:mt-1 md:text-sm">
+            Manage and track enterprise assets across all subsidiaries.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {!isMobile && (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <ColumnVisibilityDropdown
+              columns={ASSET_COLUMNS}
+              visibleColumns={visibleColumns}
+              onToggleColumn={toggleColumn}
+              onShowAll={showAllColumns}
+            />
+            <AssetToolbar
+              onImportCSV={handleImportCSV}
+              isImporting={importModal.isOpen && importModal.status === 'importing'}
+              onAddNew={() => setIsAddModalOpen(true)}
+              selectedCount={selectedAssets.size}
+              filteredCount={filteredAssets.length}
+              isExporting={isExporting}
+              onExport={handleExportCSV}
+            />
+          </div>
+        )}
+      </div>
+
+      {isMobile && (
+        <div className="grid grid-cols-2 gap-2.5">
           <ColumnVisibilityDropdown
             columns={ASSET_COLUMNS}
             visibleColumns={visibleColumns}
             onToggleColumn={toggleColumn}
             onShowAll={showAllColumns}
+            fullWidth
           />
           <AssetToolbar
             onImportCSV={handleImportCSV}
@@ -352,9 +395,11 @@ export default function Inventory() {
             filteredCount={filteredAssets.length}
             isExporting={isExporting}
             onExport={handleExportCSV}
+            showAddButton={false}
+            fullWidth
           />
         </div>
-      </div>
+      )}
 
       {loading ? (
         <InventorySkeleton />
@@ -375,27 +420,35 @@ export default function Inventory() {
         </div>
       ) : (
         <>
+          <InventoryKpis
+            assetCount={filteredTotals.count}
+            unitCount={filteredTotals.units}
+            totalCost={filteredTotals.cost}
+            totalBookValue={filteredTotals.bookValue}
+          />
+
           <AssetFilters
             filters={filters}
             actions={filterActions}
             options={{ subsidiaries, categories1, categories2, itemStatuses, uniqueStatuses }}
             activeFilters={activeFilters}
+            isMobile={isMobile}
           />
 
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm flex-1 flex flex-col overflow-hidden">
+          <div className="flex flex-col rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm md:flex-1 md:overflow-hidden">
             {selectedAssets.size > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-primary/5 border-b border-outline-variant text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant bg-primary/5 px-3 py-2 text-xs md:gap-3 md:px-4 md:py-2.5 md:text-sm">
                 <span className="text-on-surface">
                   <strong>{selectedAssets.size}</strong> asset{selectedAssets.size === 1 ? '' : 's'} selected
                   {selectedAssets.size > paginatedAssets.filter(a => selectedAssets.has(a.id)).length && (
                     <span className="text-on-surface-variant"> across all filtered pages</span>
                   )}
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 md:gap-3">
                   <button
                     type="button"
                     onClick={() => setIsBulkEditModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors"
+                    className="flex items-center gap-1.5 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface-variant transition-colors hover:border-primary hover:text-primary md:px-3 md:text-sm"
                   >
                     <Edit2 className="h-3.5 w-3.5" />
                     Edit Selected
@@ -403,47 +456,58 @@ export default function Inventory() {
                   <button
                     type="button"
                     onClick={bulkDelete.openDeleteModal}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-error text-on-error rounded-md hover:bg-error/90 font-medium text-sm transition-colors"
+                    className="flex items-center gap-1.5 rounded-md bg-error px-2.5 py-1.5 text-xs font-medium text-on-error transition-colors hover:bg-error/90 md:px-3 md:text-sm"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete Selected
                   </button>
-                  <span className="w-px self-stretch bg-outline-variant" aria-hidden="true" />
+                  <span className="hidden w-px self-stretch bg-outline-variant md:block" aria-hidden="true" />
                   <button
                     type="button"
                     onClick={selection.clearSelection}
-                    className="font-medium text-secondary hover:text-primary transition-colors"
+                    className="text-xs font-medium text-secondary transition-colors hover:text-primary md:text-sm"
                   >
                     Clear selection
                   </button>
                 </div>
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 bg-surface-container-low border-b border-outline-variant text-xs text-on-surface-variant">
-              <span><strong className="text-on-surface">{filteredTotals.count.toLocaleString()}</strong> asset{filteredTotals.count === 1 ? '' : 's'}</span>
-              <span><strong className="text-on-surface">{filteredTotals.units.toLocaleString()}</strong> units</span>
-              <span>Total Asset Cost <strong className="font-mono text-on-surface">{formatCurrency(filteredTotals.cost)}</strong></span>
-              <span>Total Book Value <strong className="font-mono text-on-surface">{formatCurrency(filteredTotals.bookValue)}</strong></span>
-            </div>
-            <AssetTable
-              paginatedAssets={paginatedAssets}
-              filteredAssets={filteredAssets}
-              selectedAssets={selectedAssets}
-              bookValues={bookValues}
-              visibleColumns={visibleColumns}
-              onSelectAll={handleSelectAll}
-              onSelectAsset={handleSelectAsset}
-              onEditAsset={handleEditAsset}
-              onDeleteAsset={handleDeleteAsset}
-              sortKey={sortKey}
-              sortDirection={sortDirection}
-              onSort={toggleSort}
-              sortableColumns={sortableColumns}
-              hasActiveFilters={activeFilters.length > 0}
-              onClearFilters={clearFilters}
-              onAddNew={() => setIsAddModalOpen(true)}
-              onRowClick={setDetailAsset}
-            />
+
+            {isMobile ? (
+              <AssetCardList
+                assets={paginatedAssets}
+                selectedAssets={selectedAssets}
+                bookValues={bookValues}
+                onSelectAsset={handleSelectAsset}
+                onEditAsset={handleEditAsset}
+                onDeleteAsset={handleDeleteAsset}
+                onRowClick={setDetailAsset}
+                hasActiveFilters={activeFilters.length > 0}
+                onClearFilters={clearFilters}
+                onAddNew={() => setIsAddModalOpen(true)}
+              />
+            ) : (
+              <AssetTable
+                paginatedAssets={paginatedAssets}
+                filteredAssets={filteredAssets}
+                selectedAssets={selectedAssets}
+                bookValues={bookValues}
+                visibleColumns={visibleColumns}
+                onSelectAll={handleSelectAll}
+                onSelectAsset={handleSelectAsset}
+                onEditAsset={handleEditAsset}
+                onDeleteAsset={handleDeleteAsset}
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                onSort={toggleSort}
+                sortableColumns={sortableColumns}
+                hasActiveFilters={activeFilters.length > 0}
+                onClearFilters={clearFilters}
+                onAddNew={() => setIsAddModalOpen(true)}
+                onRowClick={setDetailAsset}
+              />
+            )}
+
             <Pagination
               page={currentPage}
               totalPages={totalPages}

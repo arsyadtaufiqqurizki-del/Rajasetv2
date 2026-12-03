@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import { Edit2, Trash2, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { formatCurrency } from '../lib/money';
 import { formatDateDMY } from '../lib/dates';
 import { TableEmptyRow } from './ui/EmptyState';
 import { en as copy } from '../i18n/en';
 import type { Asset } from '../contexts/AssetContext';
+import AssetRowActions from './AssetRowActions';
+
+const PILL = 'inline-flex max-w-[140px] items-center truncate rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700';
 
 export interface AssetColumnDef {
   id: string;
@@ -19,19 +22,23 @@ export const ASSET_COLUMNS: AssetColumnDef[] = [
   {
     id: 'assetBook',
     label: 'Asset Book',
-    cellClassName: 'py-4 px-4 font-mono text-secondary text-xs whitespace-nowrap',
-    render: (asset) => asset.assetBook || '—',
+    cellClassName: 'py-4 px-4 whitespace-nowrap',
+    render: (asset) => (
+      <span className={PILL} title={asset.assetBook || undefined}>{asset.assetBook || '—'}</span>
+    ),
   },
   {
     id: 'subsidiary',
     label: 'Subsidiaries',
-    cellClassName: 'py-4 px-4 text-on-surface text-xs whitespace-nowrap',
-    render: (asset) => asset.subsidiary,
+    cellClassName: 'py-4 px-4 whitespace-nowrap',
+    render: (asset) => (
+      <span className={PILL} title={asset.subsidiary || undefined}>{asset.subsidiary || '—'}</span>
+    ),
   },
   {
     id: 'assetNumber',
     label: 'Asset Number',
-    cellClassName: 'py-4 px-4 font-mono text-on-surface text-xs truncate',
+    cellClassName: 'py-4 px-4 font-mono tabular-nums text-on-surface text-xs truncate',
     render: (asset) => asset.assetNumber,
   },
   {
@@ -60,7 +67,7 @@ export const ASSET_COLUMNS: AssetColumnDef[] = [
   {
     id: 'datePlaceInService',
     label: 'Date Place in Service',
-    cellClassName: 'py-4 px-4 text-on-surface font-mono text-xs whitespace-nowrap',
+    cellClassName: 'py-4 px-4 text-on-surface font-mono tabular-nums text-xs whitespace-nowrap',
     render: (asset) => formatDateDMY(asset.datePlaceInService),
   },
   {
@@ -133,7 +140,7 @@ export const ASSET_COLUMNS: AssetColumnDef[] = [
   {
     id: 'verificationDate',
     label: 'Verification Date',
-    cellClassName: 'py-4 px-4 text-on-surface font-mono text-xs whitespace-nowrap',
+    cellClassName: 'py-4 px-4 text-on-surface text-xs whitespace-nowrap',
     render: (asset) => formatDateDMY(asset.verificationDate),
   },
   {
@@ -171,7 +178,7 @@ export const ASSET_CSV_FIELDS: Record<string, { header: string; value: (asset: A
 const IDENTITY_COLUMN_IDS = ['assetNumber', 'assetDescription'];
 const IDENTITY_COLUMN_WIDTHS: Record<string, number> = { assetNumber: 132, assetDescription: 220 };
 const CHECKBOX_WIDTH = 48;
-const ACTIONS_WIDTH = 88;
+const ACTIONS_WIDTH = 64;
 
 const TH_BASE = "py-3 px-4 text-xs font-semibold text-on-surface-variant uppercase whitespace-nowrap tracking-wider";
 
@@ -222,13 +229,13 @@ export default function AssetTable({
   const restColumns = columns.filter(col => !IDENTITY_COLUMN_IDS.includes(col.id));
   const colSpan = columns.length + 2; // + checkbox column + actions column
 
-  const stickyLeft: Record<string, number> = { checkbox: 0, actions: CHECKBOX_WIDTH };
-  let cursor = CHECKBOX_WIDTH + ACTIONS_WIDTH;
+  const stickyLeft: Record<string, number> = { checkbox: 0 };
+  let cursor = CHECKBOX_WIDTH;
   for (const col of identityColumns) {
     stickyLeft[col.id] = cursor;
     cursor += IDENTITY_COLUMN_WIDTHS[col.id] ?? 140;
   }
-  const lastStickyId = identityColumns.length > 0 ? identityColumns[identityColumns.length - 1].id : 'actions';
+  const lastStickyId = identityColumns.length > 0 ? identityColumns[identityColumns.length - 1].id : null;
 
   const renderHeaderLabel = (col: AssetColumnDef) => {
     if (!sortableColumns?.[col.id] || !onSort) return col.label;
@@ -273,13 +280,6 @@ export default function AssetTable({
                 aria-label="Select all assets matching the current filters"
               />
             </th>
-            <th
-              scope="col"
-              className={cn(TH_BASE, "sticky z-20 bg-surface-container-low", lastStickyId === 'actions' && "border-r-2 border-outline-variant")}
-              style={{ left: stickyLeft.actions }}
-            >
-              Actions
-            </th>
             {identityColumns.map(col => (
               <th
                 key={col.id}
@@ -300,6 +300,13 @@ export default function AssetTable({
                 {renderHeaderLabel(col)}
               </th>
             ))}
+            <th
+              scope="col"
+              className={cn(TH_BASE, "sticky right-0 z-20 border-l border-outline-variant bg-surface-container-low px-2 text-right text-[10px]")}
+              style={{ right: 0, width: ACTIONS_WIDTH, minWidth: ACTIONS_WIDTH, maxWidth: ACTIONS_WIDTH }}
+            >
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody className="text-sm divide-y divide-outline-variant/30">
@@ -334,30 +341,10 @@ export default function AssetTable({
                     className="rounded border-outline-variant text-primary focus:ring-primary h-4 w-4 cursor-pointer"
                     checked={rowSelected}
                     onChange={(e) => onSelectAsset(asset.id, e.target.checked)}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
                     aria-label={`Select asset ${asset.assetNumber || asset.assetDescription}`}
                   />
-                </td>
-                <td
-                  className={cn("py-4 px-4 sticky z-10", stickyBg, lastStickyId === 'actions' && "border-r-2 border-outline-variant")}
-                  style={{ left: stickyLeft.actions }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                    <button
-                      onClick={() => onEditAsset(asset)}
-                      className="p-1.5 rounded bg-surface border border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary transition-colors"
-                      title="Edit Asset"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => onDeleteAsset(asset.id)}
-                      className="p-1.5 rounded bg-surface border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors"
-                      title="Delete Asset"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
                 </td>
                 {identityColumns.map(col => (
                   <td
@@ -381,6 +368,21 @@ export default function AssetTable({
                     {col.render(asset, bookValues)}
                   </td>
                 ))}
+                <td
+                  className={cn(
+                    "py-4 px-1 text-right sticky right-0 z-10 border-l border-outline-variant",
+                    rowSelected ? "bg-primary/5" : "bg-surface-container-lowest group-hover:bg-surface-container-low/50"
+                  )}
+                  style={{ right: 0, width: ACTIONS_WIDTH, minWidth: ACTIONS_WIDTH, maxWidth: ACTIONS_WIDTH }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <AssetRowActions
+                    assetLabel={asset.assetNumber || asset.assetDescription}
+                    onViewDetails={onRowClick ? () => onRowClick(asset) : undefined}
+                    onEdit={() => onEditAsset(asset)}
+                    onDelete={() => onDeleteAsset(asset.id)}
+                  />
+                </td>
               </tr>
             );
           }) : (

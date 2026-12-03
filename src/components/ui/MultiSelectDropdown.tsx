@@ -10,9 +10,10 @@ interface MultiSelectDropdownProps {
   onChange: (values: string[]) => void;
   className?: string;
   searchable?: boolean;
+  fullWidth?: boolean;
 }
 
-export default function MultiSelectDropdown({ placeholder, options, selected, onChange, className, searchable }: MultiSelectDropdownProps) {
+export default function MultiSelectDropdown({ placeholder, options, selected, onChange, className, searchable, fullWidth }: MultiSelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -82,7 +83,7 @@ export default function MultiSelectDropdown({ placeholder, options, selected, on
   };
 
   return (
-    <div ref={wrapperRef} className={cn("relative", className)}>
+    <div ref={wrapperRef} className={cn("relative", fullWidth && "w-full", className)}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -93,6 +94,7 @@ export default function MultiSelectDropdown({ placeholder, options, selected, on
         aria-activedescendant={isOpen && !searchable && activeIndex >= 0 ? optionId(activeIndex) : undefined}
         className={cn(
           "flex items-center justify-between gap-2 bg-surface border border-outline-variant rounded-md text-sm py-1.5 px-3 min-w-[160px] focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer",
+          fullWidth && "w-full",
           selected.length > 0 ? "text-on-surface" : "text-on-surface-variant"
         )}
       >
@@ -101,7 +103,7 @@ export default function MultiSelectDropdown({ placeholder, options, selected, on
       </button>
 
       {isOpen && (
-        <ul id={listId} role="listbox" aria-multiselectable="true" className="absolute z-50 mt-1 max-h-60 min-w-full w-max overflow-auto rounded-md bg-surface border border-outline-variant py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+        <ul id={listId} role="listbox" aria-multiselectable="true" className={cn("absolute z-50 mt-1 max-h-60 overflow-auto rounded-md bg-surface border border-outline-variant py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none", fullWidth ? "left-0 right-0 w-full min-w-0" : "min-w-full w-max")}>
           {searchable && (
             <li className="sticky top-0 bg-surface px-2 py-1.5 border-b border-outline-variant" role="presentation">
               <div className="relative">
