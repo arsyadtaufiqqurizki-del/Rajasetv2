@@ -14,11 +14,14 @@ interface DashboardCategoryPieChartProps {
 
 export default function DashboardCategoryPieChart({ data, totalValueFormatted }: DashboardCategoryPieChartProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const visibleLegend = data.slice(0, LEGEND_LIMIT);
-  const remainingCount = Math.max(0, data.length - LEGEND_LIMIT);
+  const uniqueData = data.filter((item, index) => (
+    data.findIndex(candidate => candidate.name.trim().toLowerCase() === item.name.trim().toLowerCase()) === index
+  ));
+  const visibleLegend = uniqueData.slice(0, LEGEND_LIMIT);
+  const remainingCount = Math.max(0, uniqueData.length - LEGEND_LIMIT);
 
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm flex flex-col">
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 md:p-5 shadow-sm flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-semibold text-on-surface">Asset Categories</h3>
         <button
@@ -44,18 +47,18 @@ export default function DashboardCategoryPieChart({ data, totalValueFormatted }:
           <span className="text-xs text-on-surface-variant">Total Value</span>
         </div>
       </div>
-      <div className="flex flex-wrap justify-center gap-3 mt-4">
-        {visibleLegend.map((item, idx) => (
-          <div key={idx} className="flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
-            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-            {item.name}
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs md:flex md:flex-wrap md:justify-center md:gap-3">
+        {visibleLegend.map((item) => (
+          <div key={item.name} className="flex min-w-0 items-center gap-1.5 text-left text-xs font-medium text-on-surface-variant">
+            <div className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+            <span className="truncate">{item.name}</span>
           </div>
         ))}
         {remainingCount > 0 && (
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="text-xs font-medium text-primary hover:underline"
+            className="col-span-2 text-left text-xs font-medium text-primary hover:underline md:col-auto md:text-center"
           >
             +{remainingCount} more
           </button>

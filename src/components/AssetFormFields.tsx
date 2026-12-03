@@ -1,5 +1,6 @@
 import React from 'react';
 import AutocompleteInput from './ui/AutocompleteInput';
+import DatePicker from './ui/DatePicker';
 import { applyListedChange, applyVerificationChange } from '../lib/assetRules';
 import { formatCostInput } from '../lib/money';
 import type { EntityForm } from '../hooks/useEntityForm';
@@ -84,6 +85,14 @@ export default function AssetFormFields({
   const handleUnlimitedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
     setValues(prev => ({ ...prev, lifeInMonths: checked ? 'Unlimited' : '60' }));
+  };
+
+  const handleDateChange = (fieldName: keyof AssetFormValues) => (iso: string) => {
+    handleChange({ target: { name: fieldName, value: iso } } as React.ChangeEvent<HTMLInputElement>);
+  };
+
+  const handleDateBlur = (fieldName: keyof AssetFormValues) => () => {
+    handleBlur({ target: { name: fieldName } } as React.FocusEvent<HTMLInputElement>);
   };
 
   const itemStatusOptions = React.useMemo(() => {
@@ -250,18 +259,14 @@ export default function AssetFormFields({
             <label className={LABEL_CLASS} htmlFor={fieldId('datePlaceInService')}>
               Date Placed in Service *
             </label>
-            <input
-              required
-              aria-required="true"
+            <DatePicker
               id={fieldId('datePlaceInService')}
               name="datePlaceInService"
-              type="date"
               value={values.datePlaceInService}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              aria-invalid={errorFor('datePlaceInService') ? true : undefined}
-              aria-describedby={describedByFor('datePlaceInService')}
-              className={textInputClass('datePlaceInService')}
+              onChange={handleDateChange('datePlaceInService')}
+              onBlur={handleDateBlur('datePlaceInService')}
+              invalid={errorFor('datePlaceInService') ? true : undefined}
+              describedBy={describedByFor('datePlaceInService')}
             />
             {renderError('datePlaceInService')}
           </div>
@@ -559,14 +564,13 @@ export default function AssetFormFields({
                 <label className={LABEL_CLASS} htmlFor={fieldId('verificationDate')}>
                   Verification Date
                 </label>
-                <input
+                <DatePicker
                   id={fieldId('verificationDate')}
                   name="verificationDate"
-                  type="date"
                   value={values.verificationDate}
-                  onChange={handleChange}
+                  onChange={handleDateChange('verificationDate')}
+                  onBlur={handleDateBlur('verificationDate')}
                   disabled={values.verification !== 'Yes'}
-                  className={`${TOGGLABLE_INPUT_CLASS} ${values.verification !== 'Yes' ? DISABLED_BG_CLASS : ENABLED_BG_CLASS}`}
                 />
               </div>
             </div>

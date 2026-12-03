@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { formatCurrencyWhole, formatCompactNumber } from '../lib/money';
+import { useIsMobile } from '../hooks/useMediaQuery';
 import type { DashboardTrendPoint, DashboardTrendSeries } from '../hooks/useDashboardMetrics';
 
 interface DashboardTrendChartProps {
@@ -16,6 +17,7 @@ type TrendMode = 'total' | 'subsidiary';
 export default function DashboardTrendChart({ data, subsidiaries, selectedYear, availableYears, onSelectYear }: DashboardTrendChartProps) {
   const [mode, setMode] = useState<TrendMode>('total');
   const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
+  const isMobile = useIsMobile();
 
   const toggleSeries = (name: string) => {
     setHiddenSeries(prev => {
@@ -27,10 +29,10 @@ export default function DashboardTrendChart({ data, subsidiaries, selectedYear, 
   };
 
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 md:p-5 shadow-sm">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h3 className="text-base font-semibold text-on-surface">Annual Purchase Trend</h3>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded-md border border-outline-variant p-0.5 bg-surface-container-low">
             <button
               type="button"
@@ -58,11 +60,18 @@ export default function DashboardTrendChart({ data, subsidiaries, selectedYear, 
           </select>
         </div>
       </div>
-      <div className="h-72 w-full">
+      <div className="h-[200px] w-full md:h-72">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 5, right: 20, left: -20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-chart-grid)" />
-            <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--color-chart-axis)', fontSize: 12 }} dy={10} />
+            <XAxis
+              dataKey="month"
+              axisLine={false}
+              tickLine={false}
+              interval={isMobile ? 1 : 'preserveEnd'}
+              tick={{ fill: 'var(--color-chart-axis)', fontSize: 12 }}
+              dy={10}
+            />
             <YAxis
               axisLine={false}
               tickLine={false}

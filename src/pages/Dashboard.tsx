@@ -141,7 +141,7 @@ export default function Dashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex flex-col">
           <h2 className="text-3xl font-bold tracking-tight text-primary">Overview Dashboard</h2>
-          <div className="flex items-center gap-2 text-xs text-on-surface-variant mt-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-on-surface-variant mt-1">
             {lastFetchedAt && <span>Last updated: {formatLastUpdate(lastFetchedAt)}</span>}
             {lastFetchedAt && isFiltered && <span aria-hidden="true">|</span>}
             {isFiltered && (
@@ -151,12 +151,12 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2">
           <button
             type="button"
             onClick={handleExport}
             disabled={isExporting || filteredAssets.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex w-full items-center justify-center gap-2 px-4 py-2 bg-surface border border-outline-variant text-on-surface-variant rounded-md hover:text-primary hover:border-primary font-medium text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed md:w-auto"
           >
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             Export
@@ -164,7 +164,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-md hover:opacity-90 font-medium text-sm transition-opacity shadow-sm"
+            className="flex w-full items-center justify-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-md hover:opacity-90 font-medium text-sm transition-opacity shadow-sm md:w-auto"
           >
             <Plus className="h-4 w-4" />
             Add Asset

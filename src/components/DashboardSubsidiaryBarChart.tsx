@@ -13,11 +13,27 @@ type RenderableValue = string | number | boolean | null | undefined;
 
 const formatLabel = (value: RenderableValue) => formatCompactCurrency(Number(value ?? 0));
 
+function MobileBar({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={`${label}: ${formatCurrencyWhole(value)}`}
+      className="h-2 w-full overflow-hidden rounded-full bg-surface-container-high"
+    >
+      <div
+        className="h-full rounded-full"
+        style={{ width: `${value > 0 && max > 0 ? Math.max(2, (value / max) * 100) : 0}%`, backgroundColor: color }}
+      />
+    </div>
+  );
+}
+
 export default function DashboardSubsidiaryBarChart({ data, allData }: DashboardSubsidiaryBarChartProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const maxValue = Math.max(1, ...data.map(item => item.assetCost));
 
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm lg:col-span-2">
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 md:p-5 shadow-sm lg:col-span-2">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-semibold text-on-surface">Top 5 Subsidiaries by Valuation</h3>
         <button
@@ -27,7 +43,35 @@ export default function DashboardSubsidiaryBarChart({ data, allData }: Dashboard
           View All
         </button>
       </div>
-      <div className="h-80 w-full">
+
+      <div className="flex flex-col gap-4 md:hidden">
+        <div className="flex items-center gap-4 text-[10px] font-medium text-on-surface-variant">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--color-chart-1)' }} />
+            Asset Cost
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--color-chart-2)' }} />
+            Book Value
+          </span>
+        </div>
+        {data.map((item) => (
+          <div key={item.name} className="min-w-0">
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface">
+              <span className="truncate">{item.name}</span>
+              <span className="shrink-0 font-mono text-[10px] tabular-nums text-on-surface-variant">
+                {formatCompactCurrency(item.assetCost)}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <MobileBar value={item.assetCost} max={maxValue} color="var(--color-chart-1)" label="Asset Cost" />
+              <MobileBar value={item.bookValue} max={maxValue} color="var(--color-chart-2)" label="Book Value" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden h-80 w-full md:block">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 60, left: 40, bottom: 0 }}>
             <XAxis type="number" hide />

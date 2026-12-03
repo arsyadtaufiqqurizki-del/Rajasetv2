@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { ChevronUp, ChevronDown, Filter, Search, X } from 'lucide-react';
 import MultiSelectDropdown from './ui/MultiSelectDropdown';
+import BottomSheet from './ui/BottomSheet';
+import { useIsMobile } from '../hooks/useMediaQuery';
 import type { FilterChip } from '../types/filters';
+
+const SHEET_TITLE_ID = 'dashboard-filter-sheet-title';
 
 interface DashboardFilterBarProps {
   searchQuery: string;
@@ -82,6 +86,185 @@ export default function DashboardFilterBar({
   ].filter(Boolean).length;
 
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = useState(() => hiddenActiveCount > 0);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const isMobile = useIsMobile();
+
+  const activeFilterCount = activeFilters.filter(chip => chip.id !== 'search').length;
+
+  if (isMobile) {
+    return (
+      <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-2.5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <Search className="h-4 w-4 text-on-surface-variant" />
+            </div>
+            <input
+              type="text"
+              placeholder="Search by ID or Description..."
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              className="h-9 w-full rounded-md border border-outline-variant bg-surface pl-9 pr-3 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isSheetOpen}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface shadow-sm transition-colors hover:border-primary hover:text-primary"
+          >
+            <Filter className="h-4 w-4" />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <BottomSheet
+          isOpen={isSheetOpen}
+          onClose={() => setIsSheetOpen(false)}
+          title="Filters"
+          labelledBy={SHEET_TITLE_ID}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onClearFilters}
+                disabled={activeFilters.length === 0}
+                className="h-10 rounded-md border border-outline-variant bg-surface text-sm font-medium text-on-surface transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSheetOpen(false)}
+                className="h-10 rounded-md bg-primary text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+              >
+                Apply
+              </button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <MultiSelectDropdown
+              placeholder="All Subsidiaries"
+              options={subsidiaries}
+              selected={filterSubsidiary}
+              onChange={onFilterSubsidiaryChange}
+              fullWidth
+            />
+            <MultiSelectDropdown
+              placeholder="All Asset Classes"
+              options={categories1}
+              selected={filterCategory}
+              onChange={onFilterCategoryChange}
+              fullWidth
+            />
+            <MultiSelectDropdown
+              placeholder="All Statuses"
+              options={uniqueStatuses}
+              selected={filterStatus}
+              onChange={onFilterStatusChange}
+              fullWidth
+            />
+
+            <button
+              type="button"
+              onClick={() => setIsMoreFiltersOpen(prev => !prev)}
+              aria-expanded={isMoreFiltersOpen}
+              aria-controls="dashboard-more-filters-panel"
+              className="flex items-center justify-between rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface-variant transition-colors hover:border-primary hover:text-primary"
+            >
+              <span className="flex items-center gap-1.5">
+                More filters
+                {hiddenActiveCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                    {hiddenActiveCount}
+                  </span>
+                )}
+              </span>
+              {isMoreFiltersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {isMoreFiltersOpen && (
+              <div id="dashboard-more-filters-panel" className="flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <MultiSelectDropdown
+                  placeholder="All Locations"
+                  options={categories2}
+                  selected={filterLocation}
+                  onChange={onFilterLocationChange}
+                  searchable
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Listed"
+                  options={['Audited', 'Non-Listed']}
+                  selected={filterListed}
+                  onChange={onFilterListedChange}
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Verification"
+                  options={['Yes', 'No']}
+                  selected={filterVerification}
+                  onChange={onFilterVerificationChange}
+                  fullWidth
+                />
+                <MultiSelectDropdown
+                  placeholder="All Item Statuses"
+                  options={itemStatuses}
+                  selected={filterItemStatus}
+                  onChange={onFilterItemStatusChange}
+                  fullWidth
+                />
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs text-on-surface-variant">In service (MM/DD/YYYY)</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      lang="en-GB"
+                      value={dateFrom}
+                      onChange={(e) => onDateFromChange(e.target.value)}
+                      aria-label="Date place in service from (MM/DD/YYYY)"
+                      className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <input
+                      type="date"
+                      lang="en-GB"
+                      value={dateTo}
+                      onChange={(e) => onDateToChange(e.target.value)}
+                      aria-label="Date place in service to (MM/DD/YYYY)"
+                      className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    placeholder="Min cost"
+                    value={costMin}
+                    onChange={(e) => onCostMinChange(e.target.value)}
+                    className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Max cost"
+                    value={costMax}
+                    onChange={(e) => onCostMaxChange(e.target.value)}
+                    className="min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </BottomSheet>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant flex flex-col gap-3 shadow-sm">

@@ -122,16 +122,17 @@ export function useDashboardMetrics(assets: Asset[], selectedYear: string, bookV
     const categoryDataMap = assets.reduce((acc, curr) => {
       const assetCost = parseCost(curr.assetCost);
       const bookValue = bookValues.get(curr.id) ?? assetCost;
-      const categoryName = curr.categorySegment1 || 'Uncategorized';
-      const entry = acc[categoryName] || { assetCost: 0, bookValue: 0 };
+      const displayName = (curr.categorySegment1 || '').trim() || 'Uncategorized';
+      const categoryKey = displayName.toLowerCase();
+      const entry = acc[categoryKey] || { name: displayName, assetCost: 0, bookValue: 0 };
       entry.assetCost += assetCost;
       entry.bookValue += bookValue;
-      acc[categoryName] = entry;
+      acc[categoryKey] = entry;
       return acc;
-    }, {} as Record<string, { assetCost: number; bookValue: number }>);
+    }, {} as Record<string, { name: string; assetCost: number; bookValue: number }>);
 
-    const categoryData: DashboardCategoryPoint[] = Object.entries(categoryDataMap)
-      .map(([name, { assetCost, bookValue }], index) => {
+    const categoryData: DashboardCategoryPoint[] = Object.values(categoryDataMap)
+      .map(({ name, assetCost, bookValue }, index) => {
         const accumulatedDepreciation = Math.max(0, assetCost - bookValue);
         return {
           name,

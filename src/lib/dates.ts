@@ -67,7 +67,6 @@ export function getQuartersInRange(start: Date, end: Date): { label: string; end
 function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
-
 /** Two-digit years follow the Postgres/POSIX pivot: 00-69 -> 2000s, 70-99 -> 1900s. */
 function expandTwoDigitYear(yy: number): number {
   return yy <= 69 ? 2000 + yy : 1900 + yy;
@@ -108,4 +107,42 @@ export function normalizeImportDate(value: string | undefined): string | null {
   }
 
   return null;
+}
+
+/**
+ * Parses a "YYYY-MM-DD" string into a local-midnight Date. Returns null when the
+ * string is blank or not a real calendar date. Built with the Date constructor
+ * (year, monthIndex, day) so the day never shifts under non-UTC timezones, unlike
+ * `new Date('YYYY-MM-DD')` which parses as UTC midnight.
+ */
+export function parseIsoDate(iso: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+  return new Date(year, month - 1, day);
+}
+
+/** Formats a Date as zero-padded "YYYY-MM-DD" (local time, Supabase DATE format). */
+export function toIsoDateString(date: Date): string {
+  const y = String(date.getFullYear()).padStart(4, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const DISPLAY_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Formats a "YYYY-MM-DD" string for display in the date-picker trigger
+ * ("28 Mar 2024"). Returns the placeholder when blank and the raw input when
+ * invalid, so a stored-but-unexpected value is never silently hidden.
+ */
+export function formatDateDisplay(iso: string, placeholder = 'Pick a date'): string {
+  if (!iso.trim()) return placeholder;
+  const date = parseIsoDate(iso);
+  if (!date) return iso;
+  return `${date.getDate()} ${DISPLAY_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }

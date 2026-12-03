@@ -5,7 +5,10 @@ import { en as copy } from '../i18n/en';
 import StatCard from './ui/StatCard';
 import ValueWithTooltip from './ui/ValueWithTooltip';
 
-const KPI_VALUE_CLASS = 'text-3xl font-semibold text-primary';
+const KPI_VALUE_CLASS = 'text-2xl md:text-3xl font-semibold text-primary';
+const KPI_CARD_CLASS = 'p-3.5 md:p-5';
+/** Touch layouts have no hover, so the dotted underline only adds visual noise under the figures. */
+const KPI_VALUE_UNDERLINE_CLASS = 'no-underline md:underline';
 
 type AssetCountMode = 'rows' | 'units';
 
@@ -62,16 +65,17 @@ export default function DashboardKpiRow({
   const isUnits = countMode === 'units';
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 md:gap-6">
       <StatCard
+        className={KPI_CARD_CLASS}
         label={
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-1 md:flex-nowrap md:gap-2">
             <span>Asset Type</span>
             <select
               value={countMode}
               onChange={(e) => setCountMode(e.target.value as AssetCountMode)}
               aria-label="Asset count mode"
-              className="normal-case tracking-normal text-[11px] font-medium bg-surface border border-outline-variant rounded px-1.5 py-0.5 text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+              className="shrink-0 normal-case tracking-normal text-[10px] md:text-[11px] font-semibold md:font-medium leading-none bg-surface-container-low md:bg-surface border border-outline-variant rounded-full md:rounded px-2 md:px-1.5 py-1 md:py-0.5 text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
             >
               <option value="rows">Rows</option>
               <option value="units">Units</option>
@@ -85,25 +89,28 @@ export default function DashboardKpiRow({
       />
 
       <StatCard
+        className={KPI_CARD_CLASS}
         label="Asset Cost"
         icon={<FileUp className="h-5 w-5 text-primary" />}
-        value={<ValueWithTooltip value={formattedValuation} full={fullValuation} />}
+        value={<ValueWithTooltip value={formattedValuation} full={fullValuation} className={KPI_VALUE_UNDERLINE_CLASS} />}
         valueClassName={KPI_VALUE_CLASS}
         footer={<ChangeFooter change={assetCostChange} />}
       />
 
       <StatCard
+        className={KPI_CARD_CLASS}
         label="Net Book Value"
         icon={<Wallet className="h-5 w-5 text-primary" />}
-        value={<ValueWithTooltip value={formattedBookValue} full={fullBookValue} />}
+        value={<ValueWithTooltip value={formattedBookValue} full={fullBookValue} className={KPI_VALUE_UNDERLINE_CLASS} />}
         valueClassName={KPI_VALUE_CLASS}
         footer={<span className="text-on-surface-variant font-medium">{bookValueRatio.toFixed(1)}% of asset cost</span>}
       />
 
       <StatCard
+        className={KPI_CARD_CLASS}
         label="Accumulated Depreciation"
         icon={<Layers className="h-5 w-5 text-primary" />}
-        value={<ValueWithTooltip value={formattedDepreciation} full={fullDepreciation} />}
+        value={<ValueWithTooltip value={formattedDepreciation} full={fullDepreciation} className={KPI_VALUE_UNDERLINE_CLASS} />}
         valueClassName={KPI_VALUE_CLASS}
         footer={<span className="text-on-surface-variant font-medium">{depreciationRatio.toFixed(1)}% depreciated</span>}
       />

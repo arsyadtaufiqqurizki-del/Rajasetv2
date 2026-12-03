@@ -37,6 +37,33 @@ function setField(name: string, value: string) {
   fireEvent.change(field(name), { target: { value } });
 }
 
+const PICKER_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** Date fields render a popover picker; hidden inputs mirror the ISO value for reads. */
+function setDate(name: string, iso: string) {
+  const trigger = document.querySelector(`button[name="${name}"]`);
+  if (!trigger) throw new Error(`no date picker named ${name}`);
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole('dialog', { name: 'Choose date' });
+  const [y, m, d] = iso.split('-').map(Number);
+  fireEvent.change(within(dialog).getByLabelText('Month'), { target: { value: String(m - 1) } });
+  fireEvent.change(within(dialog).getByLabelText('Year'), { target: { value: String(y) } });
+  fireEvent.click(within(dialog).getByRole('button', { name: `${d} ${PICKER_MONTHS[m - 1]} ${y}` }));
+}
+
 function radio(group: string, option: string): HTMLInputElement {
   return within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', {
     name: new RegExp(`^${option}`),
@@ -49,7 +76,7 @@ function fillRequiredFields() {
   setField('assetNumber', 'AST-2026-001');
   setField('assetDescription', 'MacBook Pro M3');
   setField('assetCost', '2499.00');
-  setField('datePlaceInService', '2026-01-15');
+  setDate('datePlaceInService', '2026-01-15');
 }
 
 function submit() {
@@ -193,7 +220,7 @@ describe('AddAssetModal — Listed <-> Verification cross-field rule', () => {
 
     await user.click(radio('Listed', 'Non-Listed'));
     await user.click(radio('Verification', 'Yes'));
-    setField('verificationDate', '2026-03-01');
+    setDate('verificationDate', '2026-03-01');
 
     await user.click(radio('Listed', 'Audited'));
 

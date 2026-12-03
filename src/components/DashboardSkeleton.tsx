@@ -10,14 +10,14 @@ export default function DashboardSkeleton() {
         <Skeleton className="h-8 w-full" />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 md:gap-6">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-xl p-5 flex flex-col shadow-sm border border-outline-variant bg-surface-container-lowest">
+          <div key={i} className="rounded-xl p-3.5 md:p-5 flex flex-col shadow-sm border border-outline-variant bg-surface-container-lowest">
             <div className="flex items-center justify-between mb-3">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-5 w-5 rounded-full" />
             </div>
-            <Skeleton className="h-9 w-28 mb-2" />
+            <Skeleton className="h-8 md:h-9 w-28 mb-2" />
             <Skeleton className="h-3 w-32" />
           </div>
         ))}
@@ -40,7 +40,7 @@ export default function DashboardSkeleton() {
 
       <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
         <Skeleton className="h-5 w-56 mb-4" />
-        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-[200px] md:h-72 w-full" />
       </div>
 
       <div className="rounded-xl border border-outline-variant bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col">
