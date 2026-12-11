@@ -180,6 +180,8 @@ export function buildExportRows(
     const row: Record<string, unknown> = {};
     for (const columnId of columnIds) {
       const field = fields[columnId];
+      // Columns without a CSV mapping (e.g. the photo thumbnail) are UI-only.
+      if (!field) continue;
       row[field.header] = sanitize(field.value(asset, bookValues));
     }
     return row;

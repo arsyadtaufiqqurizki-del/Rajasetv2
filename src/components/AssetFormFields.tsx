@@ -25,6 +25,8 @@ interface AssetFormFieldsProps {
   categories1: string[];
   categories2: string[];
   itemStatuses: string[];
+  /** Photo picker owned by the modal; the form itself never stores files. */
+  imageField?: React.ReactNode;
 }
 
 function fieldId(name: string): string {
@@ -61,6 +63,7 @@ export default function AssetFormFields({
   categories1,
   categories2,
   itemStatuses,
+  imageField,
 }: AssetFormFieldsProps) {
   const { values, setValues, handleChange, handleBlur, fieldErrors } = form;
 
@@ -169,6 +172,18 @@ export default function AssetFormFields({
             3
           </span>
           Status
+        </li>
+        <li aria-hidden="true" className="text-outline-variant">
+          ───
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-container-high text-[11px] font-semibold text-on-surface-variant"
+          >
+            4
+          </span>
+          Photo &amp; QR
         </li>
       </ol>
 
@@ -576,6 +591,18 @@ export default function AssetFormFields({
             </div>
           </div>
         </div>
+      </Section>
+
+      <Section
+        id="asset-section-photo"
+        title="Photo & QR"
+        description="Attach a photo for quick visual identification. A QR code is generated automatically from the Asset Number once the asset is saved."
+      >
+        {imageField ?? (
+          <p className="rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm text-on-surface-variant">
+            Save the asset first to attach a photo.
+          </p>
+        )}
       </Section>
     </div>
   );

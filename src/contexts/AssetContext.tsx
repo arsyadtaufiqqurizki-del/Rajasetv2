@@ -5,9 +5,20 @@ import { batchDelete, batchUpdate } from '../lib/supabase/batchWrite';
 import { useLookupTable } from '../hooks/useLookupTable';
 import { useEntityModals } from '../hooks/useEntityModals';
 import { logActivity } from '../lib/activityLogger';
-import type { Asset, AssetBulkPatch } from '../types/asset';
+import {
+  deleteAssetImage,
+  deleteAssetImages,
+  invalidateAssetImageCache,
+  toAssetImageError,
+  uploadAssetImage,
+} from '../lib/assetImage';
+import type { Asset, AssetBulkPatch, AssetInput } from '../types/asset';
 
 export type { Asset } from '../types/asset';
+
+export type AssetSaveResult = { asset: Asset; imageWarning?: string };
+export type AddAssetOptions = { skipLog?: boolean; imageFile?: File };
+export type AssetImageChange = { file?: File; remove?: boolean };
 
 interface AssetContextType {
   assets: Asset[];
@@ -19,8 +30,8 @@ interface AssetContextType {
   categories1: string[];
   categories2: string[];
   itemStatuses: string[];
-  addAsset: (asset: Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>, skipLog?: boolean) => Promise<void>;
-  updateAsset: (id: string, asset: Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>) => Promise<void>;
+  addAsset: (asset: AssetInput, options?: AddAssetOptions) => Promise<AssetSaveResult>;
+  updateAsset: (id: string, asset: AssetInput, imageChange?: AssetImageChange) => Promise<AssetSaveResult>;
   deleteAsset: (id: string) => Promise<void>;
   deleteMultipleAssets: (ids: string[], onProgress?: (processed: number, failed: number) => void) => Promise<void>;
   deleteAllAssets: (onProgress?: (processed: number, failed: number) => void) => Promise<void>;
@@ -43,6 +54,8 @@ interface AssetContextType {
   setIsEditModalOpen: (isOpen: boolean) => void;
   editingAsset: Asset | null;
   setEditingAsset: (asset: Asset | null) => void;
+  qrAsset: Asset | null;
+  setQrAsset: (asset: Asset | null) => void;
 }
 
 const AssetContext = createContext<AssetContextType | undefined>(undefined);
@@ -74,6 +87,7 @@ interface AssetDbRow {
   verification_date?: string | null;
   item_status?: string | null;
   created_at?: string | null;
+  image_path?: string | null;
 }
 
 const fromDb = (row: AssetDbRow): Asset => ({
@@ -96,9 +110,10 @@ const fromDb = (row: AssetDbRow): Asset => ({
   verificationDate: row.verification_date ?? '',
   itemStatus: row.item_status ?? '',
   createdAt: row.created_at ?? '',
+  imagePath: row.image_path ?? '',
 });
 
-const toDb = (asset: Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>) => ({
+const toDb = (asset: AssetInput) => ({
   asset_book: asset.assetBook,
   subsidiary: asset.subsidiary,
   asset_number: asset.assetNumber,
@@ -158,6 +173,8 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     editing: editingAsset, setEditing: setEditingAsset,
   } = useEntityModals<Asset>();
 
+  const [qrAsset, setQrAsset] = useState<Asset | null>(null);
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -199,7 +216,9 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     fetchAll();
   }, [fetchAll]);
 
-  const addAsset = async (newAssetData: Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>, skipLog = false) => {
+  const addAsset = async (newAssetData: AssetInput, options?: AddAssetOptions): Promise<AssetSaveResult> => {
+    const { skipLog = false, imageFile } = options ?? {};
+
     if (newAssetData.subsidiary) addSubsidiary(newAssetData.subsidiary);
     if (newAssetData.categorySegment1) addCategory1(newAssetData.categorySegment1);
     if (newAssetData.categorySegment2) addCategory2(newAssetData.categorySegment2);
@@ -212,30 +231,98 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       .single();
 
     if (error) { setError(error.message); throw error; }
-    setAssets(prev => [fromDb(data), ...prev]);
+
+    let savedAsset = fromDb(data);
+    let imageWarning: string | undefined;
+    let uploadedPath: string | null = null;
+
+    if (imageFile) {
+      try {
+        uploadedPath = await uploadAssetImage(savedAsset.id, imageFile);
+        const { data: withImage, error: imageError } = await supabase
+          .from('assets')
+          .update({ image_path: uploadedPath })
+          .eq('id', savedAsset.id)
+          .select()
+          .single();
+
+        if (imageError) throw imageError;
+        savedAsset = fromDb(withImage);
+      } catch (imageUploadError) {
+        // Keep the asset row even when the photo fails; retrying the whole record
+        // would otherwise create a duplicate.
+        imageWarning = toAssetImageError(imageUploadError);
+        if (uploadedPath) {
+          invalidateAssetImageCache(uploadedPath);
+          void deleteAssetImage(uploadedPath);
+        }
+      }
+    }
+
+    setAssets(prev => [savedAsset, ...prev]);
     setLastFetchedAt(new Date());
     if (!skipLog) {
-      logActivity({ actionType: 'ADD_ASSET', entityType: 'asset', entityId: data.id, details: { assetName: newAssetData.assetDescription, category: newAssetData.categorySegment1 } });
+      logActivity({ actionType: 'ADD_ASSET', entityType: 'asset', entityId: savedAsset.id, details: { assetName: newAssetData.assetDescription, category: newAssetData.categorySegment1 } });
     }
+    return { asset: savedAsset, imageWarning };
   };
 
-  const updateAsset = async (id: string, updatedData: Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>) => {
+  const updateAsset = async (
+    id: string,
+    updatedData: AssetInput,
+    imageChange?: AssetImageChange,
+  ): Promise<AssetSaveResult> => {
     if (updatedData.subsidiary) addSubsidiary(updatedData.subsidiary);
     if (updatedData.categorySegment1) addCategory1(updatedData.categorySegment1);
     if (updatedData.categorySegment2) addCategory2(updatedData.categorySegment2);
     if (updatedData.itemStatus) addItemStatus(updatedData.itemStatus);
 
+    const oldPath = assets.find(a => a.id === id)?.imagePath ?? '';
+    let nextImagePath: string | null | undefined;
+    let imageWarning: string | undefined;
+    let uploadedPath: string | null = null;
+
+    if (imageChange?.file) {
+      try {
+        uploadedPath = await uploadAssetImage(id, imageChange.file);
+        nextImagePath = uploadedPath;
+      } catch (imageUploadError) {
+        imageWarning = toAssetImageError(imageUploadError);
+      }
+    } else if (imageChange?.remove) {
+      nextImagePath = null;
+    }
+
+    const dbPatch: Record<string, unknown> = toDb(updatedData);
+    if (nextImagePath !== undefined) dbPatch.image_path = nextImagePath;
+
     const { data, error } = await supabase
       .from('assets')
-      .update(toDb(updatedData))
+      .update(dbPatch)
       .eq('id', id)
       .select()
       .single();
 
-    if (error) { setError(error.message); throw error; }
-    setAssets(prev => prev.map(a => a.id === id ? fromDb(data) : a));
+    if (error) {
+      setError(error.message);
+      if (uploadedPath) {
+        invalidateAssetImageCache(uploadedPath);
+        void deleteAssetImage(uploadedPath);
+      }
+      throw error;
+    }
+
+    const savedAsset = fromDb(data);
+    setAssets(prev => prev.map(a => a.id === id ? savedAsset : a));
     setLastFetchedAt(new Date());
     logActivity({ actionType: 'UPDATE_ASSET', entityType: 'asset', entityId: id, details: { assetName: updatedData.assetDescription } });
+
+    if (nextImagePath !== undefined && oldPath && oldPath !== nextImagePath) {
+      invalidateAssetImageCache(oldPath);
+      void deleteAssetImage(oldPath);
+    }
+
+    return { asset: savedAsset, imageWarning };
   };
 
   const deleteAsset = async (id: string) => {
@@ -244,10 +331,19 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     if (error) { setError(error.message); return; }
     setAssets(prev => prev.filter(a => a.id !== id));
     setLastFetchedAt(new Date());
+    if (target?.imagePath) {
+      invalidateAssetImageCache(target.imagePath);
+      void deleteAssetImage(target.imagePath);
+    }
     logActivity({ actionType: 'DELETE_ASSET', entityType: 'asset', details: { assetName: target?.assetDescription ?? '' } });
   };
 
   const deleteMultipleAssets = async (ids: string[], onProgress?: (processed: number, failed: number) => void) => {
+    const idSet = new Set(ids);
+    const imagePaths = assets
+      .filter(a => idSet.has(a.id) && a.imagePath)
+      .map(a => a.imagePath);
+
     const { succeeded } = await batchDelete('assets', ids, {
       onBatchDeleted: batch => {
         const batchSet = new Set(batch);
@@ -257,6 +353,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     });
     if (succeeded > 0) {
       setLastFetchedAt(new Date());
+      if (imagePaths.length > 0) void deleteAssetImages(imagePaths);
       logActivity({ actionType: 'BULK_DELETE', entityType: 'asset', details: { count: succeeded } });
     }
   };
@@ -303,7 +400,8 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       addItemStatus, deleteItemStatus,
       isAddModalOpen, setIsAddModalOpen,
       isEditModalOpen, setIsEditModalOpen,
-      editingAsset, setEditingAsset
+      editingAsset, setEditingAsset,
+      qrAsset, setQrAsset
     }}>
       {children}
     </AssetContext.Provider>

@@ -7,6 +7,7 @@ import { TableEmptyRow } from './ui/EmptyState';
 import { en as copy } from '../i18n/en';
 import type { Asset } from '../contexts/AssetContext';
 import AssetRowActions from './AssetRowActions';
+import AssetPhoto from './AssetPhoto';
 
 const PILL = 'inline-flex max-w-[140px] items-center truncate rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700';
 
@@ -19,6 +20,18 @@ export interface AssetColumnDef {
 }
 
 export const ASSET_COLUMNS: AssetColumnDef[] = [
+  {
+    id: 'photo',
+    label: 'Photo',
+    cellClassName: 'py-3 px-3 whitespace-nowrap',
+    render: (asset) => (
+      <AssetPhoto
+        path={asset.imagePath}
+        alt={asset.assetDescription || asset.assetNumber}
+        className="h-10 w-10 rounded-md border border-outline-variant/50"
+      />
+    ),
+  },
   {
     id: 'assetBook',
     label: 'Asset Book',
@@ -192,6 +205,7 @@ interface AssetTableProps {
   onSelectAsset: (assetId: string, checked: boolean) => void;
   onEditAsset: (asset: Asset) => void;
   onDeleteAsset: (assetId: string) => void;
+  onViewQr?: (asset: Asset) => void;
   sortKey?: string | null;
   sortDirection?: 'asc' | 'desc';
   onSort?: (key: string) => void;
@@ -213,6 +227,7 @@ export default function AssetTable({
   onSelectAsset,
   onEditAsset,
   onDeleteAsset,
+  onViewQr,
   sortKey,
   sortDirection,
   onSort,
@@ -379,6 +394,7 @@ export default function AssetTable({
                   <AssetRowActions
                     assetLabel={asset.assetNumber || asset.assetDescription}
                     onViewDetails={onRowClick ? () => onRowClick(asset) : undefined}
+                    onViewQr={onViewQr ? () => onViewQr(asset) : undefined}
                     onEdit={() => onEditAsset(asset)}
                     onDelete={() => onDeleteAsset(asset.id)}
                   />

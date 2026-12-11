@@ -29,6 +29,7 @@ const ASSET: Asset = {
   verificationDate: '',
   itemStatus: 'Asset',
   createdAt: '2026-01-01',
+  imagePath: '',
 };
 
 const RECORD: MaintenanceRecord = {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, Database, FileDown, Loader2, Plus, Upload } from 'lucide-react';
+import { Check, ChevronDown, Database, FileDown, Loader2, Plus, ScanLine, Upload } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useListNav } from '../hooks/useListNav';
 import DownloadTemplateModal from './DownloadTemplateModal';
@@ -13,6 +13,7 @@ interface AssetToolbarProps {
   filteredCount: number;
   isExporting: boolean;
   onExport: (scope: 'all' | 'selected', columnsScope: 'visible' | 'all') => void;
+  onScan?: () => void;
   showAddButton?: boolean;
   fullWidth?: boolean;
 }
@@ -36,6 +37,7 @@ export default function AssetToolbar({
   filteredCount,
   isExporting,
   onExport,
+  onScan,
   showAddButton = true,
   fullWidth = false,
 }: AssetToolbarProps) {
@@ -204,6 +206,16 @@ export default function AssetToolbar({
         isOpen={isTemplateModalOpen}
         onClose={() => setIsTemplateModalOpen(false)}
       />
+      {onScan && (
+        <button
+          type="button"
+          onClick={onScan}
+          className="flex items-center gap-2 rounded-md border border-outline-variant bg-surface px-4 py-2 text-sm font-medium text-on-surface-variant shadow-sm transition-colors hover:border-primary hover:text-primary"
+        >
+          <ScanLine className="h-4 w-4" />
+          Scan
+        </button>
+      )}
       {showAddButton && (
         <button
           onClick={onAddNew}

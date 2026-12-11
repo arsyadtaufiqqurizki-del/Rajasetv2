@@ -24,6 +24,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const AIAssistant = lazy(() => import("./pages/AIAssistant"));
 const Guide = lazy(() => import("./pages/Guide"));
 const Login = lazy(() => import("./pages/Login"));
+const PrintLabels = lazy(() => import("./pages/PrintLabels"));
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
@@ -40,6 +41,10 @@ function AppRoutes() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <Login />} />
+          <Route
+            path="/print/labels"
+            element={<PrivateRoute><PrintLabels /></PrivateRoute>}
+          />
           <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
             <Route index element={<Dashboard />} />
             <Route path="inventory" element={<Inventory />} />

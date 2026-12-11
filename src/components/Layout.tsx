@@ -11,6 +11,7 @@ import EditAssetModal from "./EditAssetModal";
 import AddReclassificationModal from "./AddReclassificationModal";
 import EditReclassificationModal from "./EditReclassificationModal";
 import VerifyReclassificationModal from "./VerifyReclassificationModal";
+import AssetQrModal from "./AssetQrModal";
 
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -221,6 +222,7 @@ export default function Layout() {
 
       <AddAssetModal />
       <EditAssetModal />
+      <AssetQrModal />
       <AddReclassificationModal />
       <EditReclassificationModal />
       <VerifyReclassificationModal />

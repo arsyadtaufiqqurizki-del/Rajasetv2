@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Eye, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Eye, MoreVertical, Pencil, QrCode, Trash2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 interface AssetRowActionsProps {
   assetLabel: string;
   onViewDetails?: () => void;
+  onViewQr?: () => void;
   onEdit: () => void;
   onDelete: () => void;
   className?: string;
 }
 
 const MENU_WIDTH = 176;
-const MENU_HEIGHT = 152;
+const MENU_HEIGHT = 196;
 
 export default function AssetRowActions({
   assetLabel,
   onViewDetails,
+  onViewQr,
   onEdit,
   onDelete,
   className,
@@ -108,6 +110,17 @@ export default function AssetRowActions({
             >
               <Eye className="h-4 w-4 text-on-surface-variant" />
               View Details
+            </button>
+          )}
+          {onViewQr && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => run(onViewQr)}
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-on-surface transition-colors hover:bg-surface-container-low"
+            >
+              <QrCode className="h-4 w-4 text-on-surface-variant" />
+              View QR Code
             </button>
           )}
           <button

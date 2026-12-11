@@ -57,6 +57,7 @@ function makeAsset(overrides: Partial<Asset>): Asset {
     verificationDate: '2023-01-01',
     itemStatus: 'In Use',
     createdAt: '2023-01-01T00:00:00.000Z',
+    imagePath: '',
     ...overrides,
   };
 }

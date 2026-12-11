@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { useAsset } from '../contexts/AssetContext';
 import FormModal from './ui/FormModal';
 import Toast from './ui/Toast';
 import AssetFormFields from './AssetFormFields';
+import AssetImageField from './AssetImageField';
+import { validateImageFile } from '../lib/assetImage';
 import {
   EMPTY_ASSET_FORM,
   REQUIRED_ASSET_FIELDS,
@@ -14,10 +17,26 @@ import { useEntityForm } from '../hooks/useEntityForm';
 
 const TITLE_ID = 'add-asset-modal-title';
 
+type Notice = { message: string; variant: 'success' | 'warning' };
+
 export default function AddAssetModal() {
-  const { isAddModalOpen, setIsAddModalOpen, addAsset, subsidiaries, categories1, categories2, itemStatuses } = useAsset();
-  const [notice, setNotice] = useState<string | null>(null);
+  const {
+    isAddModalOpen, setIsAddModalOpen, addAsset, setQrAsset,
+    subsidiaries, categories1, categories2, itemStatuses,
+  } = useAsset();
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  const previewUrl = useMemo(
+    () => (pendingImage ? URL.createObjectURL(pendingImage) : null),
+    [pendingImage],
+  );
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const form = useEntityForm({
     initialValues: EMPTY_ASSET_FORM,
@@ -31,24 +50,49 @@ export default function AddAssetModal() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 3000);
+    const timer = setTimeout(() => setNotice(null), notice.variant === 'warning' ? 5000 : 3000);
     return () => clearTimeout(timer);
   }, [notice]);
 
   const handleClose = () => {
     if (form.isSaving) return;
     setSubmitAttempted(false);
+    setPendingImage(null);
+    setImageError(null);
     setIsAddModalOpen(false);
+  };
+
+  const handleSelectImage = (file: File) => {
+    const error = validateImageFile(file);
+    if (error) {
+      setImageError(error);
+      return;
+    }
+    setImageError(null);
+    setPendingImage(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     setSubmitAttempted(true);
     return form.handleSubmit(async values => {
-      await addAsset(toAssetPayload(values));
-      setNotice(`Asset ${values.assetNumber} saved.`);
+      const payload = toAssetPayload(values);
+      const result = pendingImage
+        ? await addAsset(payload, { imageFile: pendingImage })
+        : await addAsset(payload);
+
       setSubmitAttempted(false);
+      setPendingImage(null);
+      setImageError(null);
       setIsAddModalOpen(false);
       form.setValues(EMPTY_ASSET_FORM);
+
+      if (result?.imageWarning) {
+        setNotice({ message: result.imageWarning, variant: 'warning' });
+      } else {
+        setNotice({ message: `Asset ${values.assetNumber} saved.`, variant: 'success' });
+        // The QR modal would cover the toast, so it only opens on a clean save.
+        if (result?.asset) setQrAsset?.(result.asset);
+      }
     })(e);
   };
 
@@ -91,9 +135,27 @@ export default function AddAssetModal() {
           categories1={categories1}
           categories2={categories2}
           itemStatuses={itemStatuses}
+          imageField={
+            <AssetImageField
+              currentPath={null}
+              pendingFile={pendingImage}
+              previewUrl={previewUrl}
+              error={imageError}
+              disabled={form.isSaving}
+              onSelect={handleSelectImage}
+              onRemove={() => {
+                setPendingImage(null);
+                setImageError(null);
+              }}
+            />
+          }
         />
       </FormModal>
-      <Toast message={notice} onClose={() => setNotice(null)} />
+      <Toast
+        message={notice?.message ?? null}
+        icon={notice?.variant === 'warning' ? <AlertTriangle className="h-4 w-4 text-warning shrink-0" /> : undefined}
+        onClose={() => setNotice(null)}
+      />
     </>
   );
 }

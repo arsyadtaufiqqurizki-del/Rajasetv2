@@ -20,9 +20,15 @@ export type Asset = {
   verificationDate: string;
   itemStatus: string;
   createdAt: string;
+  /** Object path inside the private `asset-images` bucket. '' when no photo is attached. */
+  imagePath: string;
 };
 
-export type AssetInput = Omit<Asset, 'id' | 'statusLevel' | 'createdAt'>;
+/**
+ * Everything the Add/Edit form writes. `imagePath` is deliberately excluded: it is
+ * only ever produced by the upload flow in AssetContext, never accepted from a form.
+ */
+export type AssetInput = Omit<Asset, 'id' | 'statusLevel' | 'createdAt' | 'imagePath'>;
 
 /**
  * Field yang boleh diubah lewat bulk edit — Tahap 1 saja (Depreciation Method, Listed, Status).

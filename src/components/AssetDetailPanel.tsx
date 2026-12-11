@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
-import { Edit2, X } from 'lucide-react';
+import { Edit2, QrCode, X } from 'lucide-react';
 import type { Asset } from '../contexts/AssetContext';
 import { cn } from '../lib/utils';
 import { formatCurrency } from '../lib/money';
 import { formatDateDMY } from '../lib/dates';
 import Modal from './ui/Modal';
+import AssetPhoto from './AssetPhoto';
 
 interface AssetDetailPanelProps {
   asset: Asset | null;
   bookValue: number;
   onClose: () => void;
   onEdit: (asset: Asset) => void;
+  onViewQr?: (asset: Asset) => void;
 }
 
 const TITLE_ID = 'asset-detail-panel-title';
@@ -33,7 +35,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export default function AssetDetailPanel({ asset, bookValue, onClose, onEdit }: AssetDetailPanelProps) {
+export default function AssetDetailPanel({ asset, bookValue, onClose, onEdit, onViewQr }: AssetDetailPanelProps) {
   if (!asset) return null;
 
   return (
@@ -55,6 +57,12 @@ export default function AssetDetailPanel({ asset, bookValue, onClose, onEdit }: 
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
+        <AssetPhoto
+          path={asset.imagePath}
+          alt={asset.assetDescription || asset.assetNumber}
+          className="aspect-[4/3] w-full rounded-xl border border-outline-variant/50"
+        />
+
         <Section title="Identity">
           <Field label="Asset Book" value={asset.assetBook} />
           <Field label="Subsidiary" value={asset.subsidiary} />
@@ -111,6 +119,16 @@ export default function AssetDetailPanel({ asset, bookValue, onClose, onEdit }: 
         >
           Close
         </button>
+        {onViewQr && (
+          <button
+            type="button"
+            onClick={() => onViewQr(asset)}
+            className="flex items-center gap-2 rounded-lg border border-outline-variant px-5 py-2.5 text-sm font-medium text-on-surface transition-colors hover:border-primary hover:text-primary"
+          >
+            <QrCode className="h-4 w-4" />
+            QR Code
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onEdit(asset)}

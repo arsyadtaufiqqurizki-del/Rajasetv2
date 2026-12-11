@@ -70,3 +70,35 @@
     @apply bg-surface text-on-surface font-sans antialiased;
   }
 }
+
+.print-label {
+  width: 70mm;
+  height: 50mm;
+}
+
+.print-sheet {
+  min-height: calc(297mm - 16mm);
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
+  .print-label {
+    break-inside: avoid;
+  }
+
+  .print-sheet {
+    min-height: 0;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+}

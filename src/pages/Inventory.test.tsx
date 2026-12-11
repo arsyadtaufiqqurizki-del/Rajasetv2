@@ -63,7 +63,7 @@ describe('Inventory CSV import row validation', () => {
     expect(mockAddAsset).toHaveBeenCalledTimes(1);
     expect(mockAddAsset).toHaveBeenCalledWith(
       expect.objectContaining({ assetNumber: 'AN-100', assetDescription: 'Valid Asset' }),
-      true,
+      { skipLog: true },
     );
 
     expect(screen.getByText('1 assets')).toBeInTheDocument(); // Successfully imported

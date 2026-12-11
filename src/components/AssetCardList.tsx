@@ -5,6 +5,7 @@ import { formatDateDMY } from '../lib/dates';
 import type { Asset } from '../contexts/AssetContext';
 import { en as copy } from '../i18n/en';
 import AssetRowActions from './AssetRowActions';
+import AssetPhoto from './AssetPhoto';
 
 interface AssetCardListProps {
   assets: Asset[];
@@ -13,6 +14,7 @@ interface AssetCardListProps {
   onSelectAsset: (assetId: string, checked: boolean) => void;
   onEditAsset: (asset: Asset) => void;
   onDeleteAsset: (assetId: string) => void;
+  onViewQr?: (asset: Asset) => void;
   onRowClick?: (asset: Asset) => void;
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
@@ -28,6 +30,7 @@ export default function AssetCardList({
   onSelectAsset,
   onEditAsset,
   onDeleteAsset,
+  onViewQr,
   onRowClick,
   hasActiveFilters,
   onClearFilters,
@@ -98,6 +101,11 @@ export default function AssetCardList({
                   onKeyDown={(event) => event.stopPropagation()}
                   aria-label={`Select asset ${label}`}
                 />
+                <AssetPhoto
+                  path={asset.imagePath}
+                  alt={asset.assetDescription || label}
+                  className="h-9 w-9 shrink-0 rounded-md border border-outline-variant/50"
+                />
                 <span className="min-w-0 flex-1 truncate font-mono text-xs tabular-nums text-on-surface">
                   {asset.assetNumber || '—'}
                 </span>
@@ -106,6 +114,7 @@ export default function AssetCardList({
                 <AssetRowActions
                   assetLabel={label}
                   onViewDetails={onRowClick ? () => onRowClick(asset) : undefined}
+                  onViewQr={onViewQr ? () => onViewQr(asset) : undefined}
                   onEdit={() => onEditAsset(asset)}
                   onDelete={() => onDeleteAsset(asset.id)}
                 />

@@ -18,6 +18,7 @@ Aplikasi web React untuk manajemen aset perusahaan "Perusahaan Raja". Sistem ini
 - **Excel export**: xlsx
 - **PDF export**: jspdf + jspdf-autotable, chart-to-image via html2canvas
 - **Date**: date-fns
+- **QR / barcode**: `qrcode` (generate PNG/SVG) + `@zxing/browser` & `@zxing/library` (camera scanner)
 - **AI Assistant backend**: standalone Node server in `server/` (see below)
 
 ## Commands
@@ -26,7 +27,9 @@ Aplikasi web React untuk manajemen aset perusahaan "Perusahaan Raja". Sistem ini
 npm run dev        # Start dev server on port 3000
 npm run build      # Production build
 npm run preview    # Preview production build
-npm run lint       # TypeScript type-check (tsc --noEmit)
+npm run lint       # eslint . + tsc --noEmit
+npm run test       # vitest run (single pass)
+npm run test:watch # vitest in watch mode
 npm run clean      # Remove dist/ and server.js
 ```
 
@@ -57,6 +60,9 @@ npm run clean      # Remove dist/ and server.js
 │   │   ├── assetCsv.ts           # CSV import/export mapping + validation (from Inventory.tsx)
 │   │   ├── assetRules.ts         # Listed ↔ Verification rules (applyListedChange/applyVerificationChange)
 │   │   ├── assetForm.ts          # AssetFormValues, EMPTY_ASSET_FORM, toAssetPayload, assetToFormValues
+│   │   ├── assetImage.ts         # Private-bucket photo upload/compress + signed-URL cache (`asset-images`)
+│   │   ├── assetQr.ts            # QR payload (raw assetNumber) + PNG/SVG generators (`qrcode`)
+│   │   ├── assetScan.ts          # Scanned-code normalize + assetNumber lookup (pure, unit-tested)
 │   │   ├── maintenanceForm.ts    # Maintenance form shapes + payload mappers
 │   │   └── reclassificationForm.ts # Preset/Custom category rules (splitCategory/resolveCategory)
 │   ├── i18n/en.ts                # All UI copy (English). id.ts removed in Step 8a — do not re-add
@@ -68,7 +74,8 @@ npm run clean      # Remove dist/ and server.js
 │   │   ├── useEntityModals.ts    # Add/edit modal trio state (+ useModalState for verify)
 │   │   ├── useRowSelection.ts    # Set selection + selectAll/selectOne
 │   │   ├── usePagination.ts      # Page + pageSize slice (pageSize configurable, optional localStorage)
-│   │   └── useBulkDelete.ts      # DELETE-gate confirm + progress bulk-delete flow
+│   │   ├── useBulkDelete.ts      # DELETE-gate confirm + progress bulk-delete flow
+│   │   └── useAssetImageUrl.ts   # Signed URL for a private asset photo + refresh on expiry
 │   ├── contexts/
 │   │   ├── AuthContext.tsx        # Supabase Auth (email/password), session-based
 │   │   ├── AssetContext.tsx       # Asset CRUD (Supabase `assets` table) + master data + `lastFetchedAt`
@@ -80,6 +87,11 @@ npm run clean      # Remove dist/ and server.js
 │   │   ├── NotificationBell.tsx  # Bell icon, activity feed + system alerts panel
 │   │   ├── AutocompleteInput.tsx # Reusable autocomplete input
 │   │   ├── AssetFormFields.tsx   # Shared 16-field body for Add/Edit Asset (uses assetRules + formatCostInput)
+│   │   ├── AssetImageField.tsx   # Photo picker/camera/drop zone + validation preview (pending file state)
+│   │   ├── AssetPhoto.tsx        # Renders a private photo via signed URL (lazy, placeholder, retry)
+│   │   ├── AssetQrCode.tsx       # QR image from the raw Asset Number
+│   │   ├── AssetQrModal.tsx      # QR preview + Copy / Download PNG / Print Label (mounted once in Layout)
+│   │   ├── AssetScannerModal.tsx # Camera QR/barcode scanner (`@zxing/browser`) + manual code fallback
 │   │   ├── AddAssetModal.tsx     # Thin: EMPTY_ASSET_FORM + addAsset (FormModal + useEntityForm)
 │   │   ├── EditAssetModal.tsx    # Thin: assetToFormValues + updateAsset (idem)
 │   │   ├── AddMaintenanceModal.tsx  # FormModal + AssetPicker + useEntityForm
@@ -97,6 +109,7 @@ npm run clean      # Remove dist/ and server.js
 │       ├── MasterData.tsx        # Manage subsidiaries & categories
 │       ├── Reports.tsx           # Report configuration, live chart preview, PDF/Excel export, report history table
 │       ├── AIAssistant.tsx       # Chat UI, calls server/ backend for real LLM answers
+│       ├── PrintLabels.tsx       # `/print/labels?ids=` label sheet (outside Layout, auto window.print)
 │       ├── Guide.tsx             # FAQ / user guide
 │       └── Settings.tsx          # Profile, config, notifications, security (UI-only, not persisted)
 ├── server/                       # Standalone Node HTTP server for AI Assistant
@@ -113,6 +126,7 @@ npm run clean      # Remove dist/ and server.js
     ├── 20260815020000_unify_reclassification_category_with_verification.sql # bidirectional trigger: category <-> assets.verification
     ├── 20260817000000_drop_reclassification_verified_column.sql # drops `verified` col — now derived from `category`
     ├── 20260818000000_link_reclassification_category_to_item_status.sql # extends sync to assets.item_status
+    ├── 20261211000000_add_asset_images.sql                # adds `assets.image_path` + private `asset-images` bucket & storage RLS
     └── 20260818010000_fix_reclassification_duplicate_on_unverify.sql # fixes duplicate-row bug in the sync trigger (see "Reclassification ↔ Asset Verification Sync" below)
 ```
 
@@ -132,6 +146,9 @@ Semua data utama (assets, maintenance_records, asset_reclassifications, report_h
 - `lastFetchedAt`: Date | null — timestamp update terakhir (initial fetch + setiap CRUD sukses); dipakai Dashboard untuk menampilkan "Terakhir diperbarui"
 - `subsidiaries`, `categories1`, `categories2`: string[] — dari tabel `subsidiaries`, `category_segments_1`, `category_segments_2` (nama tabel/kolom DB tidak diubah; di UI ditampilkan sebagai "Asset Class"/"Location" — lihat catatan di Known Issues)
 - CRUD: `addAsset`, `updateAsset`, `deleteAsset`, `deleteMultipleAssets` (batched 100), `deleteAllAssets`
+- Signature foto: `addAsset(input, { skipLog?, imageFile? })` dan `updateAsset(id, input, { file?, remove? })` sama-sama mengembalikan `{ asset, imageWarning? }`. Upload gagal **tidak** melempar error — baris aset tetap tersimpan (Add) atau foto lama dipertahankan (Edit), dan `imageWarning` ditampilkan lewat Toast
+- Foto aset: `imagePath` menunjuk object di bucket **private** `asset-images` (bukan URL). Render selalu lewat `AssetPhoto`/`useAssetImageUrl` (signed URL TTL 1 jam, di-cache in-module); hapus/ganti foto menghapus object lama best-effort lewat `deleteAssetImages()` (batch 100) dan `deleteMultipleAssets`/`deleteAllAssets` ikut membersihkan storage
+- `qrAsset` + `setQrAsset`: state global untuk `AssetQrModal` (dibuka setelah Add sukses tanpa warning, dari row action "View QR Code", atau dari tombol QR di `AssetDetailPanel`)
 - Master data: `addSubsidiary`, `deleteSubsidiary`, `addCategory1`, `deleteCategory1`, `addCategory2`, `deleteCategory2` (upsert/delete langsung ke Supabase)
 - Modal state: `isAddModalOpen`, `isEditModalOpen`, `editingAsset`
 - Auto-upsert: saat tambah/edit aset, subsidiary & categories otomatis ditambahkan ke master data jika belum ada
@@ -221,6 +238,7 @@ Setiap `generatePreview()` yang sukses otomatis memanggil `saveReport()` (Report
 | listed | string | Status listing (Audited/Non-Listed) |
 | status | string | Active/In Maintenance/Needs Service/Broken/Retired |
 | statusLevel | 'success'\|'warning'\|'error'\|'default' | Badge color (computed, tidak disimpan di DB) |
+| imagePath | string | Object path di bucket private `asset-images` (`''` = belum ada foto). **Bukan** URL dan tidak pernah diisi dari form — selalu hasil `uploadAssetImage()`. Dirender lewat signed URL (`AssetPhoto`) |
 
 **MaintenanceRecord**:
 | Field | Type |
@@ -285,6 +303,7 @@ Semua halaman dilindungi oleh `PrivateRoute` (kecuali `/login`). Redirect ke `/l
 | `/ai-assistant` | AIAssistant | Chat UI, calls real LLM backend (`server/`) |
 | `/guide` | Guide | FAQ accordion |
 | `/settings` | Settings | Profile, config, notifications, security — UI state only, not persisted |
+| `/print/labels?ids=…` | PrintLabels | Label sheet (70×50 mm) untuk 1+ asset, **di luar Layout** tapi tetap di dalam `PrivateRoute`; render QR dari `assetNumber` lalu `window.print()` |
 
 ### Styling
 
@@ -310,6 +329,8 @@ Semua halaman dilindungi oleh `PrivateRoute` (kecuali `/login`). Redirect ke `/l
 9. **Activity logging**: setiap mutasi data penting (add/edit/delete asset, maintenance, reclassification, import CSV, generate/export report) memanggil `logActivity()`. CSV bulk import memakai `skipLog=true` pada tiap row lalu satu `logActivity()` agregat di akhir, supaya `activity_logs` tidak banjir per baris.
 10. **PDF/Excel export**: pola di `Reports.tsx` — capture chart via `html2canvas` (ref ke container), gabung dengan tabel `jspdf-autotable` (custom `didParseCell` untuk conditional styling seperti highlight over-budget), lalu `xlsx` untuk sheet mentah. Semua field string di-`sanitizeForSpreadsheet()` dulu untuk cegah formula injection sebelum ditulis ke PDF/Excel.
 11. **"Last updated" tracking**: `AssetContext` menyimpan `lastFetchedAt` (Date), di-set ulang di initial fetch dan tiap CRUD sukses; dipakai `Dashboard.tsx` via `formatLastUpdate()` (`src/lib/utils.ts`) untuk menampilkan timestamp format Indonesia ("Hari, tanggal Bulan tahun · HH:mm").
+12. **Foto aset (private storage)**: file tidak pernah masuk `AssetFormValues`/`AssetInput`. `AssetImageField` menyimpan `File` di state modal → `compressImage()` (max 1600px, JPEG 0.82) → `uploadAssetImage()` → path `{assetId}/{ts}-{rand}.jpg` ditulis ke `assets.image_path` oleh `AssetContext`. Render via `AssetPhoto` (signed URL 3600s, cache in-module, refresh sekali kalau `<img>` gagal). Upload gagal = warning, bukan error.
+13. **QR = raw `assetNumber`**: `getQrValue()` hanya trim, tanpa prefix/URL/env baru. QR bisa dibuat untuk aset tanpa foto dan tetap bisa dicetak (`/print/labels`). Scanner (`AssetScannerModal`, `@zxing/browser`) mencari `assetNumber` exact lalu case-insensitive; duplikat ditampilkan sebagai daftar pilihan; input manual tersedia kalau label rusak.
 
 ## Environment Variables
 
@@ -342,14 +363,13 @@ PORT                       # default 8080
 
 ## Improvement Roadmap
 
-Lihat `asset inventory improve.md` untuk rencana peningkatan (status: pagination/debounce/memoization sudah selesai; audit trail via activity log sudah ada lengkap dengan retention policy 3 bulan via `pg_cron`; fitur reklasifikasi aset sudah selesai; fitur Reports — riwayat tersimpan di database, export PDF/Excel, chart image + detail table + sign-off block di PDF — sudah selesai, lihat `reports implementation.md`). Sisa yang belum dikerjakan:
+Lihat `asset inventory improve.md` untuk rencana peningkatan (status: pagination/debounce/memoization sudah selesai; audit trail via activity log sudah ada lengkap dengan retention policy 3 bulan via `pg_cron`; fitur reklasifikasi aset sudah selesai; fitur Reports — riwayat tersimpan di database, export PDF/Excel, chart image + detail table + sign-off block di PDF — sudah selesai, lihat `reports implementation.md`; foto aset + QR/barcode + scanner kamera + cetak label sudah selesai, lihat `qr asset plan.md`). Sisa yang belum dikerjakan:
 - Advanced filtering & multi-sorting (multi-kriteria + sort per kolom)
 - Bulk actions selain delete (bulk update status, bulk export)
-- Image upload untuk aset
 - Form validation (react-hook-form + zod)
 - RBAC (Role-Based Access Control)
 - Component refactoring (AssetTable, AssetFilters, dll — Inventory.tsx sudah cukup besar)
-- Unit testing
+- Unit testing (baru lib murni: `assetScan`, `assetImage`, `assetQr` — komponen belum)
 
 ## Conventions
 

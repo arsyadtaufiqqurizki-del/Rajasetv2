@@ -43,6 +43,7 @@ function makeAsset(over: Partial<Asset> & { id: string }): Asset {
     verificationDate: '',
     itemStatus: 'Asset',
     createdAt: '2026-01-01',
+    imagePath: '',
     ...over,
   };
 }

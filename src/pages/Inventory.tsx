@@ -25,6 +25,7 @@ import AssetTable, { ASSET_COLUMNS, DEFAULT_VISIBLE_COLUMNS, ASSET_CSV_FIELDS } 
 import AssetCardList from '../components/AssetCardList';
 import InventoryKpis from '../components/InventoryKpis';
 import AssetDetailPanel from '../components/AssetDetailPanel';
+import AssetScannerModal from '../components/AssetScannerModal';
 import Pagination from '../components/ui/Pagination';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { usePagination } from '../hooks/usePagination';
@@ -47,7 +48,7 @@ const PAGE_SIZE_KEY = 'rajaset:inventory:pageSize';
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function Inventory() {
-  const { assets, loading, error, refetch, deleteAsset, deleteMultipleAssets, deleteAllAssets, bulkUpdateAssets, setEditingAsset, setIsEditModalOpen, setIsAddModalOpen, subsidiaries, categories1, categories2, itemStatuses, addAsset } = useAsset();
+  const { assets, loading, error, refetch, deleteAsset, deleteMultipleAssets, deleteAllAssets, bulkUpdateAssets, setEditingAsset, setIsEditModalOpen, setIsAddModalOpen, setQrAsset, subsidiaries, categories1, categories2, itemStatuses, addAsset } = useAsset();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [isExporting, setIsExporting] = useState(false);
@@ -71,6 +72,7 @@ export default function Inventory() {
 
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const [isBulkEditModalOpen, setIsBulkEditModalOpen] = useState(false);
   const [bulkEditProgress, setBulkEditProgress] = useState<BulkEditProgressState>({
@@ -179,6 +181,10 @@ export default function Inventory() {
     setPendingDeleteId(null);
   }, [pendingDeleteId, deleteAsset]);
 
+  const handleViewQr = useCallback((asset: Asset) => {
+    setQrAsset(asset);
+  }, [setQrAsset]);
+
   // AssetTable calls onSelectAll with the checkbox state only; the hook covers the
   // whole filtered list (not just the visible page), as before.
   const handleSelectAll = useCallback((checked: boolean) => {
@@ -263,7 +269,7 @@ export default function Inventory() {
           await Promise.all(batch.map((row, k) => {
             const rowIndex = i + k;
             const payload = mapCsvRowToAssetInput(row);
-            return addAsset(payload, true)
+            return addAsset(payload, { skipLog: true })
             .then(() => {
               localSuccess++;
               setImportModal(prev => ({
@@ -373,6 +379,7 @@ export default function Inventory() {
               filteredCount={filteredAssets.length}
               isExporting={isExporting}
               onExport={handleExportCSV}
+              onScan={() => setIsScannerOpen(true)}
             />
           </div>
         )}
@@ -395,6 +402,7 @@ export default function Inventory() {
             filteredCount={filteredAssets.length}
             isExporting={isExporting}
             onExport={handleExportCSV}
+            onScan={() => setIsScannerOpen(true)}
             showAddButton={false}
             fullWidth
           />
@@ -481,6 +489,7 @@ export default function Inventory() {
                 onSelectAsset={handleSelectAsset}
                 onEditAsset={handleEditAsset}
                 onDeleteAsset={handleDeleteAsset}
+                onViewQr={handleViewQr}
                 onRowClick={setDetailAsset}
                 hasActiveFilters={activeFilters.length > 0}
                 onClearFilters={clearFilters}
@@ -497,6 +506,7 @@ export default function Inventory() {
                 onSelectAsset={handleSelectAsset}
                 onEditAsset={handleEditAsset}
                 onDeleteAsset={handleDeleteAsset}
+                onViewQr={handleViewQr}
                 sortKey={sortKey}
                 sortDirection={sortDirection}
                 onSort={toggleSort}
@@ -579,6 +589,14 @@ export default function Inventory() {
         bookValue={detailAsset ? bookValues.get(detailAsset.id) ?? 0 : 0}
         onClose={() => setDetailAsset(null)}
         onEdit={handleEditFromDetail}
+        onViewQr={handleViewQr}
+      />
+
+      <AssetScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onOpenDetails={setDetailAsset}
+        onEditAsset={handleEditAsset}
       />
     </div>
   );
